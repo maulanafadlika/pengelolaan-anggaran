@@ -1,0 +1,57 @@
+# === Bawaan Laravel & Filament ===
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+.phpactor.json
+.phpunit.result.cache
+/.phpunit.cache
+/node_modules
+/vendor
+/public/build
+/public/hot
+/public/storage
+/public/css/filament
+/public/fonts/filament
+/public/js/filament
+/storage/*.key
+/storage/pail
+Homestead.json
+Homestead.yaml
+
+# === Rahasia & kredensial ===
+.env
+.env.*
+!.env.example
+/auth.json
+*.pem
+*.key
+*.p12
+
+# === Data keuangan & database ===
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite-journal
+/backups/
+/storage/app/backup*/
+/docker/mysql-data/
+
+# === File upload (nota) ===
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/app/public/*
+!/storage/app/public/.gitignore
+
+# === Dokumen internal & file asli ===
+*.pdf
+*.docx
+*.xlsx
+
+# === Lokal Claude & editor ===
+.claude/settings.local.json
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+*.log
