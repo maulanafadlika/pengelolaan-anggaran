@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Auth;
 
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -12,6 +13,16 @@ class Login extends BaseLogin
     protected const MAKS_PERCOBAAN = 5;
 
     protected const DURASI_KUNCI_DETIK = 900;
+
+    public function getHeading(): string|Htmlable
+    {
+        return 'Selamat datang kembali';
+    }
+
+    public function getSubheading(): string|Htmlable|null
+    {
+        return 'Masuk dengan akun kantor Anda untuk melanjutkan.';
+    }
 
     public function authenticate(): ?LoginResponse
     {
