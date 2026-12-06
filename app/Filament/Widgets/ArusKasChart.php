@@ -6,12 +6,18 @@ use App\Enums\JenisKas;
 use App\Filament\Widgets\Concerns\HanyaCfoCeo;
 use App\Models\TransaksiKas;
 use Filament\Support\Colors\Color;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
 class ArusKasChart extends ChartWidget
 {
     use HanyaCfoCeo;
+
+    // Matikan polling 5 detik bawaan (CanPoll): tidak ada kebutuhan refresh
+    // otomatis, dan polling terus-menerus di dashboard berisiko mengganggu
+    // komponen Alpine lain di halaman (mis. dropdown menu profil).
+    protected ?string $pollingInterval = null;
 
     protected ?string $heading = 'Arus Kas 6 Bulan Terakhir';
 
@@ -60,7 +66,7 @@ class ArusKasChart extends ChartWidget
         ];
     }
 
-    protected function getOptions(): array
+    protected function getOptions(): RawJs
     {
         return $this->opsiRupiah();
     }

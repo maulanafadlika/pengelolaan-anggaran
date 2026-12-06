@@ -13,7 +13,6 @@ class PengajuansTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['user', 'divisi', 'posAnggaran']))
             ->columns([
                 TextColumn::make('nomor')
                     ->label('Nomor')

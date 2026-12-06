@@ -9,6 +9,11 @@ use Filament\Widgets\ChartWidget;
 
 class StatusPengajuanChart extends ChartWidget
 {
+    // Matikan polling 5 detik bawaan (CanPoll): tidak ada kebutuhan refresh
+    // otomatis, dan polling terus-menerus di dashboard berisiko mengganggu
+    // komponen Alpine lain di halaman (mis. dropdown menu profil).
+    protected ?string $pollingInterval = null;
+
     protected ?string $heading = 'Status Pengajuan';
 
     protected static ?int $sort = 4;

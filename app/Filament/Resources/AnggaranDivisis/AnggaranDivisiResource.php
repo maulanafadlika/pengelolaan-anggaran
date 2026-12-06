@@ -50,7 +50,9 @@ class AnggaranDivisiResource extends Resource
         /** @var User $pengguna */
         $pengguna = auth()->user();
 
-        return parent::getEloquentQuery()->untukPengguna($pengguna);
+        return parent::getEloquentQuery()
+            ->untukPengguna($pengguna)
+            ->with(['tahunAnggaran', 'divisi', 'posAnggaran.kategoriPos', 'catatanRevisi.user']);
     }
 
     public static function getPages(): array

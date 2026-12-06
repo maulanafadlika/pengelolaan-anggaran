@@ -50,7 +50,9 @@ class PengajuanResource extends Resource
         /** @var User $pengguna */
         $pengguna = auth()->user();
 
-        return parent::getEloquentQuery()->untukPengguna($pengguna);
+        return parent::getEloquentQuery()
+            ->untukPengguna($pengguna)
+            ->with(['user', 'divisi', 'posAnggaran', 'buktiNota', 'persetujuan.user']);
     }
 
     public static function getPages(): array

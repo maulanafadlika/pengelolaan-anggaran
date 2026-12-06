@@ -41,4 +41,10 @@ class TahunAnggaranPolicy
         return $user->hasRole(Peran::Ceo->value)
             && $tahunAnggaran->status === StatusTahunAnggaran::Diajukan;
     }
+
+    public function tutup(User $user, TahunAnggaran $tahunAnggaran): bool
+    {
+        return $user->hasRole(Peran::Ceo->value)
+            && $tahunAnggaran->status === StatusTahunAnggaran::Aktif;
+    }
 }

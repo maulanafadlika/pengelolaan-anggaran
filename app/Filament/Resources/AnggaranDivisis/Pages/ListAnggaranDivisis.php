@@ -3,17 +3,13 @@
 namespace App\Filament\Resources\AnggaranDivisis\Pages;
 
 use App\Filament\Resources\AnggaranDivisis\AnggaranDivisiResource;
-use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListAnggaranDivisis extends ListRecords
 {
     protected static string $resource = AnggaranDivisiResource::class;
 
-    protected function getHeaderActions(): array
-    {
-        return [
-            CreateAction::make(),
-        ];
-    }
+    // Tidak ada aksi "Buat": RAB divisi dibuat otomatis oleh Action BukaPeriode
+    // untuk tiap divisi aktif saat CFO membuka periode anggaran (lihat CLAUDE.md,
+    // bagian M2). Tidak ada jalur pembuatan RAB manual oleh pengguna mana pun.
 }

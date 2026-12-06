@@ -6,6 +6,8 @@ use App\Actions\Anggaran\KembalikanAnggaran;
 use App\Actions\Anggaran\KirimRab;
 use App\Actions\Anggaran\SetujuiRab;
 use App\Actions\Anggaran\TetapkanAnggaran;
+use App\Actions\Anggaran\TutupTahun;
+use App\Actions\Pengajuan\AjukanPengajuan;
 use App\Enums\Peran;
 use App\Enums\StatusTahunAnggaran;
 use App\Models\Divisi;
@@ -22,25 +24,25 @@ beforeEach(function () {
     }
 });
 
-function siapkanDuaDivisiDenganRab(bool $keduaDisetujui): array
+function siapkanDuaDivisiDenganRab(bool $keduaDisetujui, int $tahun = 2027, ?array $akun = null): array
 {
-    $divisiA = Divisi::create(['kode' => 'IT', 'nama' => 'Teknologi Informasi']);
-    $divisiB = Divisi::create(['kode' => 'MKT', 'nama' => 'Marketing']);
-    $kategori = KategoriPos::create(['kode' => 'ATK', 'nama' => 'Alat Tulis Kantor']);
+    $divisiA = Divisi::firstOrCreate(['kode' => 'IT'], ['nama' => 'Teknologi Informasi']);
+    $divisiB = Divisi::firstOrCreate(['kode' => 'MKT'], ['nama' => 'Marketing']);
+    $kategori = KategoriPos::firstOrCreate(['kode' => 'ATK'], ['nama' => 'Alat Tulis Kantor']);
 
-    $cfo = User::factory()->create();
-    $cfo->assignRole(Peran::Cfo->value);
+    $cfo = $akun['cfo'] ?? tap(User::factory()->create(), fn ($u) => $u->assignRole(Peran::Cfo->value));
+    $ceo = $akun['ceo'] ?? tap(User::factory()->create(), fn ($u) => $u->assignRole(Peran::Ceo->value));
 
-    $ceo = User::factory()->create();
-    $ceo->assignRole(Peran::Ceo->value);
+    $kadivA = $akun['kadivA'] ?? tap(
+        User::factory()->create(['divisi_id' => $divisiA->id]),
+        fn ($u) => $u->assignRole(Peran::KepalaDivisi->value),
+    );
+    $kadivB = $akun['kadivB'] ?? tap(
+        User::factory()->create(['divisi_id' => $divisiB->id]),
+        fn ($u) => $u->assignRole(Peran::KepalaDivisi->value),
+    );
 
-    $kadivA = User::factory()->create(['divisi_id' => $divisiA->id]);
-    $kadivA->assignRole(Peran::KepalaDivisi->value);
-
-    $kadivB = User::factory()->create(['divisi_id' => $divisiB->id]);
-    $kadivB->assignRole(Peran::KepalaDivisi->value);
-
-    $tahunAnggaran = (new BukaPeriode)->handle($cfo, 2027);
+    $tahunAnggaran = (new BukaPeriode)->handle($cfo, $tahun);
 
     $anggaranA = $tahunAnggaran->anggaranDivisi()->where('divisi_id', $divisiA->id)->first();
     $anggaranB = $tahunAnggaran->anggaranDivisi()->where('divisi_id', $divisiB->id)->first();
@@ -61,7 +63,7 @@ function siapkanDuaDivisiDenganRab(bool $keduaDisetujui): array
         (new SetujuiRab)->handle($cfo, $anggaranB->fresh());
     }
 
-    return compact('tahunAnggaran', 'cfo', 'ceo');
+    return compact('tahunAnggaran', 'cfo', 'ceo', 'kadivA', 'kadivB');
 }
 
 it('FR-10 cfo dapat mengajukan ke ceo hanya jika semua rab divisi disetujui', function () {
@@ -106,6 +108,70 @@ it('FR-11 pengembalian anggaran wajib menyertakan catatan', function () {
 
     expect(fn () => (new KembalikanAnggaran)->handle($data['ceo'], $tahunAnggaran, ''))
         ->toThrow(ValidationException::class);
+});
+
+it('FR-11 ceo tidak dapat menetapkan anggaran jika masih ada tahun lain yang aktif', function () {
+    $dataPertama = siapkanDuaDivisiDenganRab(keduaDisetujui: true, tahun: 2026);
+    $tahunPertama = (new AjukanKeCeo)->handle($dataPertama['cfo'], $dataPertama['tahunAnggaran']->fresh());
+    (new TetapkanAnggaran)->handle($dataPertama['ceo'], $tahunPertama);
+
+    $akun = ['cfo' => $dataPertama['cfo'], 'ceo' => $dataPertama['ceo'], 'kadivA' => $dataPertama['kadivA'], 'kadivB' => $dataPertama['kadivB']];
+    $dataKedua = siapkanDuaDivisiDenganRab(keduaDisetujui: true, tahun: 2027, akun: $akun);
+    $tahunKedua = (new AjukanKeCeo)->handle($dataKedua['cfo'], $dataKedua['tahunAnggaran']->fresh());
+
+    expect(fn () => (new TetapkanAnggaran)->handle($dataKedua['ceo'], $tahunKedua))
+        ->toThrow(ValidationException::class);
+
+    expect($tahunKedua->fresh()->status)->toBe(StatusTahunAnggaran::Diajukan);
+});
+
+it('ceo dapat menutup tahun aktif, sehingga tahun berikutnya bisa ditetapkan', function () {
+    $dataPertama = siapkanDuaDivisiDenganRab(keduaDisetujui: true, tahun: 2026);
+    $tahunPertama = (new AjukanKeCeo)->handle($dataPertama['cfo'], $dataPertama['tahunAnggaran']->fresh());
+    (new TetapkanAnggaran)->handle($dataPertama['ceo'], $tahunPertama);
+
+    $akun = ['cfo' => $dataPertama['cfo'], 'ceo' => $dataPertama['ceo'], 'kadivA' => $dataPertama['kadivA'], 'kadivB' => $dataPertama['kadivB']];
+    $dataKedua = siapkanDuaDivisiDenganRab(keduaDisetujui: true, tahun: 2027, akun: $akun);
+    $tahunKedua = (new AjukanKeCeo)->handle($dataKedua['cfo'], $dataKedua['tahunAnggaran']->fresh());
+
+    $tahunPertamaTertutup = (new TutupTahun)->handle($dataPertama['ceo'], $tahunPertama->fresh());
+    expect($tahunPertamaTertutup->status)->toBe(StatusTahunAnggaran::Selesai);
+
+    $tahunKeduaAktif = (new TetapkanAnggaran)->handle($dataKedua['ceo'], $tahunKedua->fresh());
+    expect($tahunKeduaAktif->status)->toBe(StatusTahunAnggaran::Aktif);
+});
+
+it('ceo tidak dapat menutup tahun jika masih ada pengajuan yang menggantung', function () {
+    $data = siapkanDuaDivisiDenganRab(keduaDisetujui: true, tahun: 2026);
+    $tahunAnggaran = (new AjukanKeCeo)->handle($data['cfo'], $data['tahunAnggaran']->fresh());
+    $tahunAnggaran = (new TetapkanAnggaran)->handle($data['ceo'], $tahunAnggaran);
+
+    $posA = $data['tahunAnggaran']->fresh()->anggaranDivisi()->where('divisi_id', $data['kadivA']->divisi_id)->first()->posAnggaran()->first();
+
+    $staf = User::factory()->create(['divisi_id' => $data['kadivA']->divisi_id]);
+    $staf->assignRole(Peran::Staf->value);
+
+    (new AjukanPengajuan)->handle($staf, [
+        'jenis' => 'permintaan_dana',
+        'pos_anggaran_id' => $posA->id,
+        'nominal' => 100_000,
+        'tanggal_transaksi' => now()->toDateString(),
+        'keterangan' => 'Pengajuan yang sengaja dibiarkan menggantung untuk uji tutup tahun.',
+    ]);
+
+    expect(fn () => (new TutupTahun)->handle($data['ceo'], $tahunAnggaran->fresh()))
+        ->toThrow(ValidationException::class);
+
+    expect($tahunAnggaran->fresh()->status)->toBe(StatusTahunAnggaran::Aktif);
+});
+
+it('selain ceo tidak dapat menutup tahun aktif', function () {
+    $data = siapkanDuaDivisiDenganRab(keduaDisetujui: true, tahun: 2026);
+    $tahunAnggaran = (new AjukanKeCeo)->handle($data['cfo'], $data['tahunAnggaran']->fresh());
+    $tahunAnggaran = (new TetapkanAnggaran)->handle($data['ceo'], $tahunAnggaran);
+
+    expect(fn () => (new TutupTahun)->handle($data['cfo'], $tahunAnggaran))
+        ->toThrow(AuthorizationException::class);
 });
 
 it('FR-11 selain ceo tidak dapat menetapkan anggaran', function () {

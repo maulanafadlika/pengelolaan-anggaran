@@ -26,6 +26,17 @@ class TetapkanAnggaran
                 ]);
             }
 
+            $tahunLainAktif = TahunAnggaran::where('status', StatusTahunAnggaran::Aktif)
+                ->where('id', '!=', $tahunAnggaran->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($tahunLainAktif) {
+                throw ValidationException::withMessages([
+                    'status' => "Tidak bisa menetapkan: masih ada tahun anggaran lain yang Aktif ({$tahunLainAktif->tahun}).",
+                ]);
+            }
+
             $tahunAnggaran->status = StatusTahunAnggaran::Aktif;
             $tahunAnggaran->ditetapkan_oleh = $pengguna->id;
             $tahunAnggaran->ditetapkan_at = now();

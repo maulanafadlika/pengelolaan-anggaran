@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Pengajuans\Schemas;
 
+use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 
 class PengajuanInfolist
 {
@@ -46,8 +48,21 @@ class PengajuanInfolist
                             ->schema([
                                 TextEntry::make('nama_asli')
                                     ->label('Nama File')
-                                    ->url(fn ($record) => route('bukti-nota.unduh', $record))
-                                    ->openUrlInNewTab(),
+                                    ->url(fn ($record) => $record->mime === 'application/pdf'
+                                        ? route('bukti-nota.lihat', $record)
+                                        : null)
+                                    ->openUrlInNewTab()
+                                    ->action(
+                                        Action::make('lihatGambar')
+                                            ->label('Lihat Nota')
+                                            ->modalHeading(fn ($record) => $record->nama_asli)
+                                            ->modalContent(fn ($record) => view('filament.infolists.pratinjau-gambar-bukti-nota', [
+                                                'url' => route('bukti-nota.lihat', $record),
+                                            ]))
+                                            ->modalSubmitAction(false)
+                                            ->modalCancelAction(false)
+                                            ->modalWidth(Width::Large)
+                                    ),
                             ]),
                     ])
                     ->visible(fn ($record) => $record->buktiNota->isNotEmpty()),

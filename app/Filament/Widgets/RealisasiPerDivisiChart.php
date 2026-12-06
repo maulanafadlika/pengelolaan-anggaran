@@ -4,12 +4,18 @@ namespace App\Filament\Widgets;
 
 use App\Enums\StatusTahunAnggaran;
 use App\Filament\Widgets\Concerns\HanyaCfoCeo;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
 class RealisasiPerDivisiChart extends ChartWidget
 {
     use HanyaCfoCeo;
+
+    // Matikan polling 5 detik bawaan (CanPoll): tidak ada kebutuhan refresh
+    // otomatis, dan polling terus-menerus di dashboard berisiko mengganggu
+    // komponen Alpine lain di halaman (mis. dropdown menu profil).
+    protected ?string $pollingInterval = null;
 
     protected ?string $heading = 'Anggaran vs Realisasi per Divisi';
 
@@ -52,7 +58,7 @@ class RealisasiPerDivisiChart extends ChartWidget
         ];
     }
 
-    protected function getOptions(): array
+    protected function getOptions(): RawJs
     {
         return $this->opsiRupiah();
     }

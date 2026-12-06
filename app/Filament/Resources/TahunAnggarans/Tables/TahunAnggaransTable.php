@@ -6,6 +6,7 @@ use App\Actions\Anggaran\AjukanKeCeo;
 use App\Actions\Anggaran\BukaPeriode;
 use App\Actions\Anggaran\KembalikanAnggaran;
 use App\Actions\Anggaran\TetapkanAnggaran;
+use App\Actions\Anggaran\TutupTahun;
 use App\Models\TahunAnggaran;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -47,6 +48,7 @@ class TahunAnggaransTable
                 static::ajukanKeCeoAction(),
                 static::tetapkanAction(),
                 static::kembalikanAction(),
+                static::tutupTahunAction(),
             ]);
     }
 
@@ -107,6 +109,19 @@ class TahunAnggaransTable
             ->requiresConfirmation()
             ->action(function (array $data, TahunAnggaran $record) {
                 static::jalankan(fn () => (new KembalikanAnggaran)->handle(auth()->user(), $record, $data['catatan']), 'Anggaran dikembalikan ke CFO');
+            });
+    }
+
+    protected static function tutupTahunAction(): Action
+    {
+        return Action::make('tutupTahun')
+            ->label('Tutup Tahun')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalDescription('Tahun anggaran ini akan diarsipkan sebagai Selesai. Pos anggarannya tidak bisa lagi dipakai untuk pengajuan atau kas keluar baru, tapi datanya tetap tersimpan untuk laporan.')
+            ->visible(fn (TahunAnggaran $record) => auth()->user()->can('tutup', $record))
+            ->action(function (TahunAnggaran $record) {
+                static::jalankan(fn () => (new TutupTahun)->handle(auth()->user(), $record), 'Tahun anggaran ditutup');
             });
     }
 

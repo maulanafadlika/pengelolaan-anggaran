@@ -84,6 +84,7 @@ class PengajuanForm
         $pengguna = Auth::user();
 
         return PosAnggaran::query()
+            ->with('kategoriPos')
             ->whereHas('anggaranDivisi', function ($query) use ($pengguna) {
                 $query->where('divisi_id', $pengguna->divisi_id)
                     ->whereHas('tahunAnggaran', fn ($q) => $q->where('status', 'aktif'));

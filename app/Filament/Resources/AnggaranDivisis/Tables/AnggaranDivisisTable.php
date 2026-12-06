@@ -21,7 +21,7 @@ class AnggaranDivisisTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['tahunAnggaran', 'divisi'])->withSum('posAnggaran', 'nominal'))
+            ->modifyQueryUsing(fn ($query) => $query->withSum('posAnggaran', 'nominal'))
             ->columns([
                 TextColumn::make('tahunAnggaran.tahun')
                     ->label('Tahun'),

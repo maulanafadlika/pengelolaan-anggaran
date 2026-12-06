@@ -11,6 +11,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class SaldoKasWidget extends StatsOverviewWidget
 {
+    // Matikan polling 5 detik bawaan (CanPoll): tidak ada kebutuhan refresh
+    // otomatis, dan polling terus-menerus di dashboard berisiko mengganggu
+    // komponen Alpine lain di halaman (mis. dropdown menu profil).
+    protected ?string $pollingInterval = null;
+
     public static function canView(): bool
     {
         return auth()->user()->hasRole([Peran::Cfo->value, Peran::Ceo->value]);
