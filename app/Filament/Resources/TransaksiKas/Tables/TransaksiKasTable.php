@@ -11,6 +11,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 class TransaksiKasTable
@@ -75,6 +76,10 @@ class TransaksiKasTable
                     (new BuatTransaksiPembalik)->handle(auth()->user(), $record, $data['alasan']);
                 } catch (ValidationException $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
+
+                    return;
+                } catch (AuthorizationException) {
+                    Notification::make()->danger()->title('Data sudah diproses pengguna lain, silakan muat ulang halaman.')->send();
 
                     return;
                 }

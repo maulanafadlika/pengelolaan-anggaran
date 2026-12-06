@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Enums\StatusPengajuan;
 use App\Models\Pengajuan;
+use Filament\Support\Colors\Color;
 use Filament\Widgets\ChartWidget;
 
 class StatusPengajuanChart extends ChartWidget
@@ -34,12 +35,14 @@ class StatusPengajuanChart extends ChartWidget
             ->get()
             ->mapWithKeys(fn ($r) => [$r->status->value => (int) $r->total]);
 
+        // Warna disamakan persis dengan badge status (StatusPengajuan::getColor()) agar konsisten
+        // di seluruh aplikasi dan tetap terbaca di tema terang maupun gelap.
         $warna = [
-            StatusPengajuan::MenungguKadiv->value => '#d9b44a',
-            StatusPengajuan::MenungguCfo->value => '#6b8fa3',
-            StatusPengajuan::Dicairkan->value => '#063104',
-            StatusPengajuan::Ditolak->value => '#b5533c',
-            StatusPengajuan::Dibatalkan->value => '#b9b9ac',
+            StatusPengajuan::MenungguKadiv->value => Color::Amber[500],
+            StatusPengajuan::MenungguCfo->value => '#5B9BFF',
+            StatusPengajuan::Dicairkan->value => Color::Green[500],
+            StatusPengajuan::Ditolak->value => Color::Red[500],
+            StatusPengajuan::Dibatalkan->value => Color::Zinc[500],
         ];
 
         $status = StatusPengajuan::cases();

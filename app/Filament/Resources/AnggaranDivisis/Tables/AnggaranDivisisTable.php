@@ -13,6 +13,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 class AnggaranDivisisTable
@@ -54,15 +55,7 @@ class AnggaranDivisisTable
             ->requiresConfirmation()
             ->visible(fn (AnggaranDivisi $record) => auth()->user()->can('setujui', $record))
             ->action(function (AnggaranDivisi $record) {
-                try {
-                    (new SetujuiRab)->handle(auth()->user(), $record);
-                } catch (ValidationException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('RAB disetujui')->send();
+                static::jalankan(fn () => (new SetujuiRab)->handle(auth()->user(), $record), 'RAB disetujui');
             });
     }
 
@@ -79,15 +72,24 @@ class AnggaranDivisisTable
             ->requiresConfirmation()
             ->visible(fn (AnggaranDivisi $record) => auth()->user()->can('kembalikan', $record))
             ->action(function (array $data, AnggaranDivisi $record) {
-                try {
-                    (new KembalikanRab)->handle(auth()->user(), $record, $data['catatan']);
-                } catch (ValidationException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('RAB dikembalikan')->send();
+                static::jalankan(fn () => (new KembalikanRab)->handle(auth()->user(), $record, $data['catatan']), 'RAB dikembalikan');
             });
+    }
+
+    protected static function jalankan(\Closure $callback, string $pesanSukses): void
+    {
+        try {
+            $callback();
+        } catch (ValidationException $exception) {
+            Notification::make()->danger()->title($exception->getMessage())->send();
+
+            return;
+        } catch (AuthorizationException) {
+            Notification::make()->danger()->title('Data sudah diproses pengguna lain, silakan muat ulang halaman.')->send();
+
+            return;
+        }
+
+        Notification::make()->success()->title($pesanSukses)->send();
     }
 }

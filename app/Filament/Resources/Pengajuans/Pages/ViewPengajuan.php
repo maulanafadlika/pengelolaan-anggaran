@@ -12,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 class ViewPengajuan extends ViewRecord
@@ -85,6 +86,10 @@ class ViewPengajuan extends ViewRecord
             $callback();
         } catch (ValidationException $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
+
+            return;
+        } catch (AuthorizationException) {
+            Notification::make()->danger()->title('Data sudah diproses pengguna lain, silakan muat ulang halaman.')->send();
 
             return;
         }

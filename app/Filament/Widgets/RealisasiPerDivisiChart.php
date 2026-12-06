@@ -45,9 +45,9 @@ class RealisasiPerDivisiChart extends ChartWidget
             'labels' => $baris->pluck('nama')->all(),
             'datasets' => [
                 ['label' => 'Anggaran', 'data' => $baris->pluck('anggaran')->map(fn ($v) => (int) $v)->all(),
-                    'backgroundColor' => '#c9d8bf', 'borderRadius' => 6],
+                    'backgroundColor' => '#5B9BFF', 'borderRadius' => 6],
                 ['label' => 'Realisasi', 'data' => $baris->pluck('realisasi')->map(fn ($v) => (int) $v)->all(),
-                    'backgroundColor' => '#063104', 'borderRadius' => 6],
+                    'backgroundColor' => '#FFC550', 'borderRadius' => 6],
             ],
         ];
     }

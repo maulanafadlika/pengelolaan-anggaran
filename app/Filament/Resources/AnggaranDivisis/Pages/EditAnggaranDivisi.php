@@ -8,6 +8,7 @@ use App\Models\AnggaranDivisi;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 class EditAnggaranDivisi extends EditRecord
@@ -27,6 +28,10 @@ class EditAnggaranDivisi extends EditRecord
                         (new KirimRab)->handle(auth()->user(), $record);
                     } catch (ValidationException $exception) {
                         Notification::make()->danger()->title($exception->getMessage())->send();
+
+                        return;
+                    } catch (AuthorizationException) {
+                        Notification::make()->danger()->title('Data sudah diproses pengguna lain, silakan muat ulang halaman.')->send();
 
                         return;
                     }

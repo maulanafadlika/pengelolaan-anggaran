@@ -13,6 +13,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 class TahunAnggaransTable
@@ -64,15 +65,7 @@ class TahunAnggaransTable
             ])
             ->requiresConfirmation()
             ->action(function (array $data) {
-                try {
-                    (new BukaPeriode)->handle(auth()->user(), (int) $data['tahun']);
-                } catch (ValidationException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('Periode anggaran dibuka')->send();
+                static::jalankan(fn () => (new BukaPeriode)->handle(auth()->user(), (int) $data['tahun']), 'Periode anggaran dibuka');
             });
     }
 
@@ -84,15 +77,7 @@ class TahunAnggaransTable
             ->requiresConfirmation()
             ->visible(fn (TahunAnggaran $record) => auth()->user()->can('ajukanKeCeo', $record))
             ->action(function (TahunAnggaran $record) {
-                try {
-                    (new AjukanKeCeo)->handle(auth()->user(), $record);
-                } catch (ValidationException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('Anggaran diajukan ke CEO')->send();
+                static::jalankan(fn () => (new AjukanKeCeo)->handle(auth()->user(), $record), 'Anggaran diajukan ke CEO');
             });
     }
 
@@ -104,15 +89,7 @@ class TahunAnggaransTable
             ->requiresConfirmation()
             ->visible(fn (TahunAnggaran $record) => auth()->user()->can('tetapkan', $record))
             ->action(function (TahunAnggaran $record) {
-                try {
-                    (new TetapkanAnggaran)->handle(auth()->user(), $record);
-                } catch (ValidationException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('Anggaran ditetapkan')->send();
+                static::jalankan(fn () => (new TetapkanAnggaran)->handle(auth()->user(), $record), 'Anggaran ditetapkan');
             });
     }
 
@@ -129,15 +106,24 @@ class TahunAnggaransTable
             ])
             ->requiresConfirmation()
             ->action(function (array $data, TahunAnggaran $record) {
-                try {
-                    (new KembalikanAnggaran)->handle(auth()->user(), $record, $data['catatan']);
-                } catch (ValidationException $exception) {
-                    Notification::make()->danger()->title($exception->getMessage())->send();
-
-                    return;
-                }
-
-                Notification::make()->success()->title('Anggaran dikembalikan ke CFO')->send();
+                static::jalankan(fn () => (new KembalikanAnggaran)->handle(auth()->user(), $record, $data['catatan']), 'Anggaran dikembalikan ke CFO');
             });
+    }
+
+    protected static function jalankan(\Closure $callback, string $pesanSukses): void
+    {
+        try {
+            $callback();
+        } catch (ValidationException $exception) {
+            Notification::make()->danger()->title($exception->getMessage())->send();
+
+            return;
+        } catch (AuthorizationException) {
+            Notification::make()->danger()->title('Data sudah diproses pengguna lain, silakan muat ulang halaman.')->send();
+
+            return;
+        }
+
+        Notification::make()->success()->title($pesanSukses)->send();
     }
 }

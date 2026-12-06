@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\JenisKas;
 use App\Filament\Widgets\Concerns\HanyaCfoCeo;
 use App\Models\TransaksiKas;
+use Filament\Support\Colors\Color;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
@@ -44,12 +45,16 @@ class ArusKasChart extends ChartWidget
         $seri = fn (JenisKas $jenis) => $bulan
             ->map(fn ($b) => $total[$b->format('Y-m').'|'.$jenis->value] ?? 0)->all();
 
+        // Warna disamakan dengan badge jenis kas (JenisKas::getColor(): Masuk=success, Keluar=danger).
+        $hijau = Color::Green[500];
+        $merah = Color::Red[500];
+
         return [
             'labels' => $bulan->map(fn ($b) => $b->translatedFormat('M Y'))->all(),
             'datasets' => [
-                ['label' => 'Kas Masuk', 'data' => $seri(JenisKas::Masuk), 'borderColor' => '#77a160',
-                    'backgroundColor' => 'rgba(119,161,96,0.15)', 'fill' => true, 'tension' => 0.35],
-                ['label' => 'Kas Keluar', 'data' => $seri(JenisKas::Keluar), 'borderColor' => '#063104',
+                ['label' => 'Kas Masuk', 'data' => $seri(JenisKas::Masuk), 'borderColor' => $hijau,
+                    'backgroundColor' => str_replace(')', ' / 15%)', $hijau), 'fill' => true, 'tension' => 0.35],
+                ['label' => 'Kas Keluar', 'data' => $seri(JenisKas::Keluar), 'borderColor' => $merah,
                     'backgroundColor' => 'transparent', 'tension' => 0.35],
             ],
         ];
