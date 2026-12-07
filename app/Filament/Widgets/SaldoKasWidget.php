@@ -11,6 +11,10 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class SaldoKasWidget extends StatsOverviewWidget
 {
+    // Eksplisit (bukan default -1): supaya tidak seri dengan SambutanWidget
+    // (sort -1) dan selalu tampil di bawah kartu sambutan, konsisten di semua peran.
+    protected static ?int $sort = 0;
+
     // Matikan polling 5 detik bawaan (CanPoll): tidak ada kebutuhan refresh
     // otomatis, dan polling terus-menerus di dashboard berisiko mengganggu
     // komponen Alpine lain di halaman (mis. dropdown menu profil).

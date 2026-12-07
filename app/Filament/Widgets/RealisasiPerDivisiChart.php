@@ -47,19 +47,53 @@ class RealisasiPerDivisiChart extends ChartWidget
             ->selectRaw('divisi.nama, SUM(pos_anggaran.nominal) as anggaran, SUM(pos_anggaran.realisasi) as realisasi')
             ->get();
 
+        // Warna diatur di getOptions() (bukan di sini) supaya bisa menyesuaikan
+        // mode gelap/terang lewat JS saat chart digambar.
         return [
             'labels' => $baris->pluck('nama')->all(),
             'datasets' => [
                 ['label' => 'Anggaran', 'data' => $baris->pluck('anggaran')->map(fn ($v) => (int) $v)->all(),
-                    'backgroundColor' => '#5B9BFF', 'borderRadius' => 6],
+                    'borderRadius' => 6],
                 ['label' => 'Realisasi', 'data' => $baris->pluck('realisasi')->map(fn ($v) => (int) $v)->all(),
-                    'backgroundColor' => '#FFC550', 'borderRadius' => 6],
+                    'borderRadius' => 6],
             ],
         ];
     }
 
+    /**
+     * Warna bar dipilih lewat scriptable option Chart.js (fungsi JS), bukan
+     * nilai tetap di getData() — soalnya `@js()` hanya mengenali RawJs di
+     * level paling luar (lihat catatan di HanyaCfoCeo::opsiRupiah()), jadi
+     * warna per tema harus diputuskan di JS saat chart digambar, dicek lewat
+     * `document.documentElement.classList.contains('dark')`. Pasangan warna
+     * sudah divalidasi lolos uji CVD/kontras/lightness band dataviz untuk
+     * kedua tema (mode terang: identitas asli #5B9BFF/#FFC550; mode gelap:
+     * varian yang lolos lightness band, aslinya terlalu terang/mencolok).
+     */
     protected function getOptions(): RawJs
     {
-        return $this->opsiRupiah();
+        return RawJs::make(<<<'JS'
+            {
+                plugins: { legend: { position: 'bottom' } },
+                datasets: {
+                    bar: {
+                        backgroundColor: (ctx) => {
+                            const gelap = document.documentElement.classList.contains('dark');
+                            const warna = gelap ? ['#2F6FE0', '#C98500'] : ['#5B9BFF', '#FFC550'];
+                            return warna[ctx.datasetIndex] ?? warna[0];
+                        },
+                    },
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: (v) => 'Rp ' + Number(v).toLocaleString('id-ID'),
+                        },
+                    },
+                },
+            }
+        JS);
     }
 }

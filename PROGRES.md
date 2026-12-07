@@ -247,6 +247,19 @@ Ditemukan user: dua chart dashboard CFO (pakai `HanyaCfoCeo::opsiRupiah()` untuk
 - **Perbaikan**: `HanyaCfoCeo::opsiRupiah()` diubah jadi me-return `RawJs` tunggal (heredoc JS lengkap), `getOptions()` di `RealisasiPerDivisiChart` dan `ArusKasChart` diubah tipe baliknya dari `array` ke `RawJs` (sesuai signature dasar `ChartWidget::getOptions(): array|RawJs|null`).
 - Diverifikasi: `Illuminate\Support\Js::from($opsiRupiah)` sekarang menghasilkan fungsi JS asli (`(v) => 'Rp ' + ...`), bukan `{}` kosong. 101 test tetap hijau.
 
+## Warna chart "Anggaran vs Realisasi per Divisi" disesuaikan mode gelap (2026-12-07)
+Ditemukan user (sama seperti kartu sambutan/buat-pengajuan sebelumnya): warna bar biru/emas (`#5B9BFF`/`#FFC550`) cocok di mode terang tapi "mencolok" di mode gelap. Divalidasi pakai skill dataviz (`scripts/validate_palette.js`): pasangan warna ini memang **gagal uji lightness band untuk permukaan gelap** (keduanya terlalu terang untuk latar gelap) — bukan cuma kesan subjektif.
+
+- Dicari pasangan pengganti yang lolos semua uji (lightness band, CVD, kontras) untuk mode gelap: **`#2F6FE0`** (biru) dan **`#C98500`** (emas lebih gelap). Mode terang tetap pakai warna asli (lolos uji dengan status "relief" karena ada legend).
+- **Kendala teknis**: warna bar tidak bisa lagi ditaruh di `getData()` sebagai nilai tetap, karena pemilihan warna perlu tahu tema browser saat itu (JS, bukan PHP). Dipindah jadi scriptable option Chart.js (`datasets.bar.backgroundColor` sebagai fungsi JS yang mengecek `document.documentElement.classList.contains('dark')`) di `getOptions()` — satu-satunya tempat yang aman menaruh JS mentah (lihat catatan RawJs sebelumnya).
+- Khusus untuk `RealisasiPerDivisiChart`; belum diterapkan ke `ArusKasChart` (hijau/merah dari `Filament\Support\Colors\Color`) karena belum ada laporan serupa — kalau nanti dirasa mencolok juga, pola yang sama tinggal diterapkan.
+
+## Urutan widget dashboard tidak konsisten antar peran (2026-12-07)
+Ditemukan user: kartu sambutan tampil di bawah "Dashboard" untuk Kadiv/Staf, tapi untuk CEO/CFO malah muncul di bawah `SaldoKasWidget` (Saldo Kas/Total Masuk/Total Keluar). Root cause: `SaldoKasWidget` tidak punya `$sort` eksplisit, jadi ikut default bawaan Filament (`-1`) — persis sama dengan `SambutanWidget` yang memang sengaja `-1` supaya selalu di posisi pertama. Saat dua widget seri nilai sort, urutannya jatuh ke urutan penemuan kelas, bukan terjamin konsisten.
+
+- Ditambahkan `protected static ?int $sort = 0;` eksplisit di `SaldoKasWidget` supaya tidak lagi seri dengan Sambutan.
+- Diverifikasi lewat `getSort()` langsung: urutan CEO dan CFO sekarang `Sambutan(-1) -> SaldoKas(0) -> RealisasiPerDivisi(2) -> ArusKas(3) -> StatusPengajuan(4)`, kartu sambutan konsisten paling atas di semua peran. 101 test tetap hijau.
+
 ## Catatan keputusan
 Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12.
 
