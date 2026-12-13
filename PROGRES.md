@@ -313,6 +313,22 @@ FR-17, US-12, BR-10. CFO tidak melihat sisa pos anggaran di detail pengajuan seb
   - Tidak ada pengajuan "melebihi sisa" di data dev saat pengecekan, jadi dibuat satu skenario nyata sementara untuk verifikasi TC-RB-12: pengajuan reimburse baru ke pos ATK IT (sisa Rp600.000) dengan nominal Rp650.000 → **`PGJ-202612-0040`**, Menunggu CFO. CFO melihat Sisa Pos **Rp600.000**, tombol Cairkan nonaktif dengan tooltip "Melebihi sisa pos anggaran (Rp 600.000)". Staf dan Kadiv tidak melihat Sisa Pos sama sekali untuk pengajuan ini.
   - **Catatan**: `PGJ-202612-0040` sengaja dibiarkan di status Menunggu CFO sebagai bukti verifikasi — belum di-tolak/cairkan, karena `BatalkanPengajuan` cuma bisa dipakai pengaju sendiri saat status Menunggu Kadiv (sudah lewat tahap itu). Bisa diproses manual (tolak/cairkan) kalau mau dibersihkan.
 
+## TA-04: Total Kas Masuk/Keluar di Laporan Keuangan tidak mengikuti filter (2026-12-14)
+FR-27, BR-15. `LaporanKeuangan::getTotalKasMasuk()` dan `getTotalKasKeluar()` menjumlahkan **semua** transaksi kas tanpa melihat filter Tahun Anggaran dan Divisi yang dipilih di tabel — jadi angkanya tidak pernah berubah walau filternya diganti, padahal tabel realisasi di bawahnya ikut berubah.
+
+**Aturan filter** (BRD BR-12 + SRS 6.4 — kas adalah kas kantor, bukan milik divisi):
+1. **Filter Tahun Anggaran**: dihitung dari **tahun kolom `tanggal`** transaksi kas (`whereYear('tanggal', $tahun)`), bukan tahun anggaran pos-nya — ini laporan arus kas, patokannya kapan uang masuk/keluar, bukan di tahun anggaran mana pos itu dianggarkan. Transaksi pembalik otomatis ikut benar karena dia punya `tanggal` sendiri (selalu hari ini saat dibuat), independen dari tanggal transaksi asli yang dikoreksi.
+2. **Filter Divisi**: cuma berlaku untuk **Total Kas Keluar** (`whereHas('posAnggaran.anggaranDivisi', ...)`), label berubah jadi "Total Kas Keluar Divisi \<nama\>". **Total Kas Masuk tidak dibagi per divisi** — saat filter Divisi aktif, nilainya diganti tampilan "–" + keterangan "Kas masuk adalah kas kantor, tidak dibagi per divisi" (lewat `isDivisiTerpilih()` di blade, bukan angka 0 atau nilai keliru).
+3. Tanpa filter apa pun → total semua transaksi, perilaku lama dipertahankan.
+4. Tabel realisasi per pos (query utama halaman) **tidak disentuh**.
+5. Semua pakai `sum()` agregat SQL langsung di query (bukan `Collection::sum()` di PHP) — 1 query per angka, tidak nambah seiring jumlah transaksi.
+- **File**: `app/Filament/Pages/LaporanKeuangan.php` (tambah `tahunTerpilih()`, `divisiTerpilih()`, `isDivisiTerpilih()`, `getLabelTotalKasKeluar()`; `getTotalKasMasuk()`/`getTotalKasKeluar()` diubah pakai filter di atas) dan `resources/views/filament/pages/laporan-keuangan.blade.php` (tampilan kondisional untuk label dan "–").
+- **Test baru**: `tests/Feature/M5/LaporanKeuanganFilterTest.php` (4 test) — filter tahun berdasar tanggal (bukan tahun pos), filter divisi + "–" untuk kas masuk, transaksi pembalik terhitung di tahunnya sendiri, jumlah query tetap untuk 1 vs 20 transaksi.
+- **Verifikasi manual** (TC-LP-04/TC-LP-05) dengan data dev nyata:
+  - Tanpa filter: Total Masuk Rp55.000.000, Total Keluar Rp54.100.000 — cocok dengan jumlah manual dari semua baris Transaksi Kas.
+  - Filter Divisi Teknologi Informasi: Total Kas Keluar Divisi Teknologi Informasi **Rp21.650.000** (cocok manual), Total Kas Masuk tampil "–".
+  - Filter tahun: semua transaksi kas di data dev kebetulan bertanggal 2026 (termasuk yang dibebankan ke tahun anggaran 2025/Selesai — kas-nya tetap tercatat dengan tanggal hari dibuatnya, bukan tahun anggarannya), jadi dibuat satu kas masuk sementara bertanggal 2025 (`KM-202612-0004`, Rp2.000.000) untuk membuktikan pemisahannya: filter 2025 → Masuk Rp2.000.000, Keluar Rp0; filter 2026 → Masuk Rp55.000.000, Keluar Rp54.100.000 — keduanya cocok dengan hitungan manual.
+
 ## Catatan keputusan
 Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12.
 
@@ -323,4 +339,5 @@ Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12
 - 2026-12-07: Karena keterbatasan perusahaan, fase Transition dipersempit hanya sampai UAT — deployment ke server, migrasi data Excel (BR-19), dan pelatihan formal per peran **tidak dijalankan** untuk proyek ini.
 - 2026-12-13: Perbaikan TA-01 (notifikasi database tidak dirender panel) dan TA-03 (ekspor Excel gagal total karena bug `PosAnggaranExporter` — kolom `sisa` bukan accessor Eloquent).
 - 2026-12-14: Perbaikan TA-02 (sisa pos tampil untuk CFO/CEO di detail pengajuan, tombol Cairkan nonaktif bila nominal melebihi sisa) — sekalian hilangkan duplikasi rumus sisa pos di 3 Action/Exporter, dipusatkan ke `PosAnggaran::sisa()`.
+- 2026-12-14: Perbaikan TA-04 (Total Kas Masuk/Keluar di Laporan Keuangan sekarang ikut filter Tahun Anggaran berdasar tanggal transaksi, dan filter Divisi — kas masuk tetap tidak dibagi per divisi sesuai BR-12).
 - 2026-11-16 (default sementara, bisa diubah CFO): revisi anggaran di tengah tahun belum didukung di v1.0; format laporan mengikuti FR-27; pengajuan yang ditolak boleh diajukan ulang sebagai pengajuan baru meskipun datanya sama.

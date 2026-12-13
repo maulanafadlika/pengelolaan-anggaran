@@ -85,13 +85,64 @@ class LaporanKeuangan extends Page implements HasTable
             ->openUrlInNewTab();
     }
 
+    /**
+     * Kas adalah kas kantor (BRD BR-12), dan laporan arus kas dipatok ke kapan uang
+     * masuk/keluar — jadi filter Tahun Anggaran di sini memakai tahun dari kolom
+     * `tanggal` transaksi kas, bukan tahun anggaran pos yang dibebankan.
+     */
+    protected function tahunTerpilih(): ?int
+    {
+        $tahunAnggaranId = $this->tableFilters['tahun_anggaran']['value'] ?? null;
+
+        return $tahunAnggaranId ? TahunAnggaran::whereKey($tahunAnggaranId)->value('tahun') : null;
+    }
+
+    protected function divisiTerpilih(): ?Divisi
+    {
+        $divisiId = $this->tableFilters['divisi']['value'] ?? null;
+
+        return $divisiId ? Divisi::find($divisiId) : null;
+    }
+
+    public function isDivisiTerpilih(): bool
+    {
+        return $this->divisiTerpilih() !== null;
+    }
+
+    public function getLabelTotalKasKeluar(): string
+    {
+        if ($divisi = $this->divisiTerpilih()) {
+            return "Total Kas Keluar Divisi {$divisi->nama}";
+        }
+
+        return 'Total Kas Keluar';
+    }
+
     public function getTotalKasMasuk(): int
     {
-        return TransaksiKas::where('jenis', JenisKas::Masuk->value)->sum('nominal');
+        // Kas masuk tidak dibagi per divisi (kas kantor, bukan milik divisi) — kalau
+        // filter Divisi aktif, nilainya tidak ditampilkan sama sekali (lihat blade view).
+        $query = TransaksiKas::where('jenis', JenisKas::Masuk->value);
+
+        if ($tahun = $this->tahunTerpilih()) {
+            $query->whereYear('tanggal', $tahun);
+        }
+
+        return (int) $query->sum('nominal');
     }
 
     public function getTotalKasKeluar(): int
     {
-        return TransaksiKas::where('jenis', JenisKas::Keluar->value)->sum('nominal');
+        $query = TransaksiKas::where('jenis', JenisKas::Keluar->value);
+
+        if ($tahun = $this->tahunTerpilih()) {
+            $query->whereYear('tanggal', $tahun);
+        }
+
+        if ($divisi = $this->divisiTerpilih()) {
+            $query->whereHas('posAnggaran.anggaranDivisi', fn ($q) => $q->where('divisi_id', $divisi->id));
+        }
+
+        return (int) $query->sum('nominal');
     }
 }
