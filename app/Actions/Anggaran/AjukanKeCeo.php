@@ -7,6 +7,7 @@ use App\Enums\StatusRab;
 use App\Enums\StatusTahunAnggaran;
 use App\Models\TahunAnggaran;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -38,12 +39,14 @@ class AjukanKeCeo
             }
 
             $tahunAnggaran->status = StatusTahunAnggaran::Diajukan;
+            $perubahan = AuditPerubahan::dariDirty($tahunAnggaran);
             $tahunAnggaran->save();
 
             activity()
                 ->performedOn($tahunAnggaran)
                 ->causedBy($pengguna)
                 ->event('ajukan_ke_ceo')
+                ->withProperties($perubahan)
                 ->log('Mengajukan anggaran ke CEO');
 
             app(NotifikasiStatus::class)->kePeran(Peran::Ceo->value, "Anggaran tahun {$tahunAnggaran->tahun} menunggu penetapan Anda");

@@ -10,6 +10,7 @@ use App\Models\BuktiNota;
 use App\Models\Pengajuan as PengajuanModel;
 use App\Models\PosAnggaran;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use App\Services\Penomoran;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ class AjukanPengajuan
             $pengajuan->status = $pengguna->hasRole(Peran::KepalaDivisi->value)
                 ? StatusPengajuan::MenungguCfo
                 : StatusPengajuan::MenungguKadiv;
+            $perubahan = AuditPerubahan::dariDirty($pengajuan);
             $pengajuan->save();
 
             foreach ($buktiNota as $nota) {
@@ -66,6 +68,7 @@ class AjukanPengajuan
                 ->performedOn($pengajuan)
                 ->causedBy($pengguna)
                 ->event('ajukan_pengajuan')
+                ->withProperties($perubahan)
                 ->log("Mengajukan {$jenis->value} nomor {$pengajuan->nomor}");
 
             $notifikasi = app(NotifikasiStatus::class);

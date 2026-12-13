@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Enums\StatusRab;
 use App\Models\AnggaranDivisi;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -27,12 +28,14 @@ class SetujuiRab
             }
 
             $anggaranDivisi->status = StatusRab::Disetujui;
+            $perubahan = AuditPerubahan::dariDirty($anggaranDivisi);
             $anggaranDivisi->save();
 
             activity()
                 ->performedOn($anggaranDivisi)
                 ->causedBy($pengguna)
                 ->event('setujui_rab')
+                ->withProperties($perubahan)
                 ->log('Menyetujui RAB divisi');
 
             app(NotifikasiStatus::class)->kePeranDiDivisi(Peran::KepalaDivisi->value, $anggaranDivisi->divisi_id, 'RAB divisi Anda disetujui CFO');

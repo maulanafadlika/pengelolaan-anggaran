@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Enums\StatusRab;
 use App\Models\AnggaranDivisi;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,12 +34,14 @@ class KirimRab
             }
 
             $anggaranDivisi->status = StatusRab::Dikirim;
+            $perubahan = AuditPerubahan::dariDirty($anggaranDivisi);
             $anggaranDivisi->save();
 
             activity()
                 ->performedOn($anggaranDivisi)
                 ->causedBy($pengguna)
                 ->event('kirim_rab')
+                ->withProperties($perubahan)
                 ->log('Mengirim RAB divisi');
 
             app(NotifikasiStatus::class)->kePeran(Peran::Cfo->value, 'RAB divisi menunggu telaah Anda');

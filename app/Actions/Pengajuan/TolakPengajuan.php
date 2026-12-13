@@ -8,6 +8,7 @@ use App\Enums\StatusPengajuan;
 use App\Enums\TahapPersetujuan;
 use App\Models\Pengajuan;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -35,6 +36,7 @@ class TolakPengajuan
             }
 
             $pengajuan->status = StatusPengajuan::Ditolak;
+            $perubahan = AuditPerubahan::dariDirty($pengajuan);
             $pengajuan->save();
 
             $pengajuan->persetujuan()->create([
@@ -48,7 +50,7 @@ class TolakPengajuan
                 ->performedOn($pengajuan)
                 ->causedBy($pengguna)
                 ->event('tolak_pengajuan')
-                ->withProperties(['alasan' => $alasan])
+                ->withProperties([...$perubahan, 'alasan' => $alasan])
                 ->log("Menolak pengajuan {$pengajuan->nomor}");
 
             app(NotifikasiStatus::class)->kePengguna($pengajuan->user, "Pengajuan {$pengajuan->nomor} ditolak");

@@ -8,6 +8,7 @@ use App\Enums\StatusPengajuan;
 use App\Enums\TahapPersetujuan;
 use App\Models\Pengajuan;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,7 @@ class SetujuiPengajuan
             }
 
             $pengajuan->status = StatusPengajuan::MenungguCfo;
+            $perubahan = AuditPerubahan::dariDirty($pengajuan);
             $pengajuan->save();
 
             $pengajuan->persetujuan()->create([
@@ -41,6 +43,7 @@ class SetujuiPengajuan
                 ->performedOn($pengajuan)
                 ->causedBy($pengguna)
                 ->event('setujui_pengajuan')
+                ->withProperties($perubahan)
                 ->log("Menyetujui pengajuan {$pengajuan->nomor}");
 
             app(NotifikasiStatus::class)->kePeran(Peran::Cfo->value, "Pengajuan {$pengajuan->nomor} menunggu verifikasi Anda");

@@ -6,6 +6,7 @@ use App\Enums\JenisKas;
 use App\Models\PosAnggaran;
 use App\Models\TransaksiKas;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\Penomoran;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -38,6 +39,7 @@ class BuatTransaksiPembalik
             $pembalik->jenis = $jenisPembalik;
             $pembalik->dicatat_oleh = $pengguna->id;
             $pembalik->pembalik_dari_id = $transaksiAsli->id;
+            $perubahan = AuditPerubahan::dariDirty($pembalik);
             $pembalik->save();
 
             if ($transaksiAsli->pos_anggaran_id && $transaksiAsli->jenis === JenisKas::Keluar) {
@@ -50,7 +52,7 @@ class BuatTransaksiPembalik
                 ->performedOn($pembalik)
                 ->causedBy($pengguna)
                 ->event('buat_transaksi_pembalik')
-                ->withProperties(['alasan' => $alasan, 'transaksi_asli' => $transaksiAsli->nomor])
+                ->withProperties([...$perubahan, 'alasan' => $alasan, 'transaksi_asli' => $transaksiAsli->nomor])
                 ->log("Membuat transaksi pembalik untuk {$transaksiAsli->nomor}");
 
             return $pembalik;

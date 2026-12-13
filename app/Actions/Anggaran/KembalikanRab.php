@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Enums\StatusRab;
 use App\Models\AnggaranDivisi;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +34,7 @@ class KembalikanRab
             }
 
             $anggaranDivisi->status = StatusRab::Dikembalikan;
+            $perubahan = AuditPerubahan::dariDirty($anggaranDivisi);
             $anggaranDivisi->save();
 
             $anggaranDivisi->catatanRevisi()->create([
@@ -45,7 +47,7 @@ class KembalikanRab
                 ->performedOn($anggaranDivisi)
                 ->causedBy($pengguna)
                 ->event('kembalikan_rab')
-                ->withProperties(['catatan' => $catatan])
+                ->withProperties([...$perubahan, 'catatan' => $catatan])
                 ->log('Mengembalikan RAB divisi');
 
             app(NotifikasiStatus::class)->kePeranDiDivisi(Peran::KepalaDivisi->value, $anggaranDivisi->divisi_id, 'RAB divisi Anda dikembalikan untuk direvisi');

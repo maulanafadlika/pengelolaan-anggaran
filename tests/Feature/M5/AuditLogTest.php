@@ -41,9 +41,17 @@ it('FR-31 cfo dan admin it dapat membuka halaman audit log dengan filter', funct
     $this->actingAs($admin)->get('/audit-log')->assertOk();
 });
 
-it('staf dan kadiv tidak dapat membuka halaman audit log', function () {
+it('staf, kadiv, dan ceo tidak dapat membuka halaman audit log', function () {
     $staf = User::factory()->create();
     $staf->assignRole(Peran::Staf->value);
 
+    $kadiv = User::factory()->create();
+    $kadiv->assignRole(Peran::KepalaDivisi->value);
+
+    $ceo = User::factory()->create();
+    $ceo->assignRole(Peran::Ceo->value);
+
     $this->actingAs($staf)->get('/audit-log')->assertForbidden();
+    $this->actingAs($kadiv)->get('/audit-log')->assertForbidden();
+    $this->actingAs($ceo)->get('/audit-log')->assertForbidden();
 });

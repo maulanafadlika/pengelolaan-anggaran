@@ -6,6 +6,7 @@ use App\Enums\Peran;
 use App\Enums\StatusTahunAnggaran;
 use App\Models\TahunAnggaran;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -40,12 +41,14 @@ class TetapkanAnggaran
             $tahunAnggaran->status = StatusTahunAnggaran::Aktif;
             $tahunAnggaran->ditetapkan_oleh = $pengguna->id;
             $tahunAnggaran->ditetapkan_at = now();
+            $perubahan = AuditPerubahan::dariDirty($tahunAnggaran);
             $tahunAnggaran->save();
 
             activity()
                 ->performedOn($tahunAnggaran)
                 ->causedBy($pengguna)
                 ->event('tetapkan_anggaran')
+                ->withProperties($perubahan)
                 ->log("Menetapkan anggaran tahun {$tahunAnggaran->tahun}");
 
             app(NotifikasiStatus::class)->kePeran(Peran::Cfo->value, "Anggaran tahun {$tahunAnggaran->tahun} telah ditetapkan dan aktif");

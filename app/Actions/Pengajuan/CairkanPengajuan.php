@@ -8,6 +8,7 @@ use App\Models\Pengajuan;
 use App\Models\PosAnggaran;
 use App\Models\TransaksiKas;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use App\Services\Penomoran;
 use App\Services\Rupiah;
@@ -54,12 +55,14 @@ class CairkanPengajuan
             $posAnggaran->save();
 
             $pengajuan->status = StatusPengajuan::Dicairkan;
+            $perubahan = AuditPerubahan::dariDirty($pengajuan);
             $pengajuan->save();
 
             activity()
                 ->performedOn($pengajuan)
                 ->causedBy($pengguna)
                 ->event('cairkan_pengajuan')
+                ->withProperties($perubahan)
                 ->log("Mencairkan pengajuan {$pengajuan->nomor}");
 
             app(NotifikasiStatus::class)->kePengguna($pengajuan->user, "Pengajuan {$pengajuan->nomor} telah dicairkan");

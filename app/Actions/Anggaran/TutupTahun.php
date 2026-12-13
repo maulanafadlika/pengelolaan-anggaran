@@ -8,6 +8,7 @@ use App\Enums\StatusTahunAnggaran;
 use App\Models\Pengajuan;
 use App\Models\TahunAnggaran;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -50,12 +51,14 @@ class TutupTahun
             }
 
             $tahunAnggaran->status = StatusTahunAnggaran::Selesai;
+            $perubahan = AuditPerubahan::dariDirty($tahunAnggaran);
             $tahunAnggaran->save();
 
             activity()
                 ->performedOn($tahunAnggaran)
                 ->causedBy($pengguna)
                 ->event('tutup_tahun')
+                ->withProperties($perubahan)
                 ->log("Menutup tahun anggaran {$tahunAnggaran->tahun}");
 
             app(NotifikasiStatus::class)->kePeran(Peran::Cfo->value, "Tahun anggaran {$tahunAnggaran->tahun} telah ditutup");

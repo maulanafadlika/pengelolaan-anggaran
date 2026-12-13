@@ -5,9 +5,12 @@ namespace App\Filament\Pages;
 use App\Enums\Peran;
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\FormatPerubahanAudit;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -73,6 +76,27 @@ class AuditLog extends Page implements HasTable
                             ->when($data['sampai'] ?? null, fn ($q, $tanggal) => $q->whereDate('created_at', '<=', $tanggal));
                     }),
             ])
+            ->recordActions([
+                $this->detailAction(),
+            ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /** Hanya baca: tidak ada aksi ubah/hapus/massal (FR-30, NFR-15). */
+    protected function detailAction(): Action
+    {
+        return Action::make('detail')
+            ->label('Detail')
+            ->icon(Heroicon::OutlinedEye)
+            ->color('gray')
+            ->modalHeading(fn (Activity $record) => $record->description ?? 'Detail Audit Log')
+            ->modalContent(fn (Activity $record) => view('filament.pages.audit-log-detail', [
+                'activity' => $record,
+                'perubahan' => FormatPerubahanAudit::perubahan($record),
+                'propertiTambahan' => FormatPerubahanAudit::propertiTambahan($record),
+            ]))
+            ->modalSubmitAction(false)
+            ->modalCancelAction(false)
+            ->modalWidth(Width::TwoExtraLarge);
     }
 }

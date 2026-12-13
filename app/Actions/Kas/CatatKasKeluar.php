@@ -7,6 +7,7 @@ use App\Enums\StatusTahunAnggaran;
 use App\Models\PosAnggaran;
 use App\Models\TransaksiKas;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\Penomoran;
 use App\Services\Rupiah;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,7 @@ class CatatKasKeluar
             $transaksiKas->nomor = app(Penomoran::class)->berikutnya('KK');
             $transaksiKas->jenis = JenisKas::Keluar;
             $transaksiKas->dicatat_oleh = $pengguna->id;
+            $perubahan = AuditPerubahan::dariDirty($transaksiKas);
             $transaksiKas->save();
 
             $posAnggaran->realisasi += $data['nominal'];
@@ -54,6 +56,7 @@ class CatatKasKeluar
                 ->performedOn($transaksiKas)
                 ->causedBy($pengguna)
                 ->event('catat_kas_keluar')
+                ->withProperties($perubahan)
                 ->log("Mencatat kas keluar {$transaksiKas->nomor}");
 
             return $transaksiKas;

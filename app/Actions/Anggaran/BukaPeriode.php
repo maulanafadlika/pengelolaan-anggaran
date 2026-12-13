@@ -9,6 +9,7 @@ use App\Models\AnggaranDivisi;
 use App\Models\Divisi;
 use App\Models\TahunAnggaran;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\NotifikasiStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -39,6 +40,7 @@ class BukaPeriode
 
             $tahunAnggaran = new TahunAnggaran(['tahun' => $tahun]);
             $tahunAnggaran->status = StatusTahunAnggaran::Penyusunan;
+            $perubahan = AuditPerubahan::dariDirty($tahunAnggaran);
             $tahunAnggaran->save();
 
             $this->buatRabUntukSetiapDivisiAktif($tahunAnggaran);
@@ -47,6 +49,7 @@ class BukaPeriode
                 ->performedOn($tahunAnggaran)
                 ->causedBy($pengguna)
                 ->event('buka_periode')
+                ->withProperties($perubahan)
                 ->log("Membuka periode anggaran tahun {$tahun}");
 
             app(NotifikasiStatus::class)->kePeran(Peran::KepalaDivisi->value, "Periode anggaran tahun {$tahun} dibuka, silakan susun RAB");

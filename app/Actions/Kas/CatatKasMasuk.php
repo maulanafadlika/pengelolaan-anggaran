@@ -5,6 +5,7 @@ namespace App\Actions\Kas;
 use App\Enums\JenisKas;
 use App\Models\TransaksiKas;
 use App\Models\User;
+use App\Services\AuditPerubahan;
 use App\Services\Penomoran;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -31,12 +32,14 @@ class CatatKasMasuk
             $transaksiKas->nomor = app(Penomoran::class)->berikutnya('KM');
             $transaksiKas->jenis = JenisKas::Masuk;
             $transaksiKas->dicatat_oleh = $pengguna->id;
+            $perubahan = AuditPerubahan::dariDirty($transaksiKas);
             $transaksiKas->save();
 
             activity()
                 ->performedOn($transaksiKas)
                 ->causedBy($pengguna)
                 ->event('catat_kas_masuk')
+                ->withProperties($perubahan)
                 ->log("Mencatat kas masuk {$transaksiKas->nomor}");
 
             return $transaksiKas;
