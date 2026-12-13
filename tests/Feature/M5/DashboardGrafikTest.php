@@ -45,3 +45,10 @@ it('FR-26 grafik status pengajuan disembunyikan dari Admin IT yang tidak boleh m
 it('FR-26 dashboard tampil tanpa error untuk setiap peran', function (Peran $peran) {
     $this->actingAs(penggunaDenganPeran($peran))->get('/')->assertSuccessful();
 })->with(Peran::cases());
+
+it('TA-01 dashboard merender komponen notifikasi database (lonceng)', function () {
+    $this->actingAs(penggunaDenganPeran(Peran::Staf))
+        ->get('/')
+        ->assertSuccessful()
+        ->assertSee('fi-topbar-database-notifications-btn', false);
+});

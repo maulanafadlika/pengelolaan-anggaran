@@ -260,6 +260,44 @@ Ditemukan user: kartu sambutan tampil di bawah "Dashboard" untuk Kadiv/Staf, tap
 - Ditambahkan `protected static ?int $sort = 0;` eksplisit di `SaldoKasWidget` supaya tidak lagi seri dengan Sambutan.
 - Diverifikasi lewat `getSort()` langsung: urutan CEO dan CFO sekarang `Sambutan(-1) -> SaldoKas(0) -> RealisasiPerDivisi(2) -> ArusKas(3) -> StatusPengajuan(4)`, kartu sambutan konsisten paling atas di semua peran. 101 test tetap hijau.
 
+## Posisi proyek: Construction (RUP) tuntas, masuk Transition — scope dipersempit jadi UAT saja (2026-12-07)
+Metode pengembangan proyek ini RUP yang disesuaikan (SRS lampiran A): 4 fase, 6 iterasi (I1, E1, E2, C1, C2, T1), 10 minggu, 4 gate (LCO, LCA, IOC, PR). Konfirmasi posisi saat ini:
+
+- **I1/E1/E2 (Inception/Elaboration)**: terwakili oleh dokumen BRD/PRD/SRS yang sudah ada + implementasi penuh (jauh melampaui "prototipe layar kunci" yang jadi syarat gate E2/LCA).
+- **C1 (FR-01–11, 29, 30) dan C2 (FR-12–28, 31, 32)**: **tuntas** — semua modul M1–M5 tercentang `[x]` di atas, 101 test otomatis hijau. Gate IOC ("fitur prioritas lulus pengujian") terpenuhi.
+- **T1 (Transition)**: berisi 4 hal — deployment ke server, migrasi data kas lama dari Excel (BR-19), pelatihan per peran, dan UAT. **Diputuskan user**: karena keterbatasan perusahaan, **deployment, migrasi Excel, dan pelatihan formal tidak bisa dijalankan** — scope proyek ini dipersempit hanya sampai **UAT**, dijalankan di lingkungan lokal yang sudah ada (bukan server production).
+
+### Audit kesiapan UAT (lewat fork, terhadap 7 kriteria "Product Release" di BRD)
+Sebelum melibatkan perwakilan peran sungguhan untuk UAT, dilakukan audit kesiapan sistem terhadap kode aktual (bukan asumsi):
+
+| # | Kriteria | Status |
+|---|---|---|
+| 1 | Semua BR Must (BR-01–15, BR-17) lulus uji | ✅ SIAP |
+| 2 | Alur RAB sampai penetapan CEO | ✅ SIAP |
+| 3 | Alur reimburse sampai pencairan + skenario ditolak | ✅ SIAP |
+| 4 | Pengguna tidak akses data di luar perannya (RBAC) | ✅ SIAP — 8 Policy, 61 baris test eksplisit forbidden di 16 file |
+| 5 | Setiap perubahan data tercatat di audit log | ✅ SIAP — `Activity` append-only dijamin di level model, 16/16 Action menulis log |
+| 6 | Pengguna baru selesaikan pengajuan tanpa bantuan (usability) | ⚪ Memang cuma bisa diverifikasi orang sungguhan — bukan gap, wajar untuk kriteria ini |
+| 7 | Laporan realisasi sesuai perhitungan manual CFO | ⚠️ **Ada catatan**, lihat di bawah |
+
+**Gap konkret yang ditemukan (kriteria 7)**: angka `realisasi` di level data sudah teruji presisi (`CairkanPengajuanTest.php`, `CatatKasTest.php`, `TransaksiPembalikTest.php`), tapi **belum ada test yang memverifikasi angka Rupiah yang tampil di halaman `LaporanKeuangan`/`RealisasiAnggaran`** — test yang ada baru `assertOk()`/`assertForbidden()`/cek visibilitas, bukan kecocokan angka. Risiko kecil (pola `->money()` Filament konsisten dipakai), tapi kalau CFO temukan selisih saat UAT, belum ada bukti otomatis untuk membedakan itu bug tampilan atau salah hitung manual. **Belum diperbaiki** — rekomendasi opsional (bukan blocker) sebelum UAT sungguhan: tambah 1-2 test rekonsiliasi angka di kedua halaman itu.
+
+**Kesimpulan audit**: sistem secara wajar **siap untuk UAT sungguhan** sekarang, tanpa perlu deployment/migrasi/pelatihan terlebih dahulu.
+
+## TA-01: notifikasi tidak tampil di aplikasi (2026-12-13)
+`App\Services\NotifikasiStatus` sudah mengirim notifikasi ke database sejak awal (dipanggil dari 11 Action: `CairkanPengajuan`, `TolakPengajuan`, `SetujuiPengajuan`, `AjukanPengajuan`, `KirimRab`, `KembalikanRab`, `SetujuiRab`, `AjukanKeCeo`, `TetapkanAnggaran`, `KembalikanAnggaran`, `BukaPeriode`, `TutupTahun`) dan migration `notifications` + trait `Notifiable` di `User` sudah ada — tapi `AdminPanelProvider` tidak pernah memanggil `->databaseNotifications()`, jadi ikon lonceng tidak pernah dirender dan data yang sudah terkumpul di tabel tidak pernah terlihat pengguna.
+
+- **Perbaikan**: tambah `->databaseNotifications()->databaseNotificationsPollingInterval('30s')` di `AdminPanelProvider.php`. Tidak mengubah isi pesan maupun logika Action manapun.
+- **Test**: diperluas `tests/Feature/M3/NotifikasiStatusTest.php` untuk 3 Action (`AjukanPengajuan`, `SetujuiPengajuan` lewat rute status, `CairkanPengajuan`, `TolakPengajuan`) — sekarang memverifikasi **judul** notifikasi persis (bukan cuma jumlahnya) dan memastikan **pengguna tak terkait tidak ikut menerima** (`$stafLain`). Ditambah test baru `tests/Feature/M5/DashboardGrafikTest.php` ("TA-01 dashboard merender komponen notifikasi database") yang melakukan GET HTTP sungguhan ke `/` dan memastikan markup `fi-topbar-database-notifications-btn` ada di respons.
+- **Verifikasi manual**: karena Playwright/browser headless tidak bisa jalan di lingkungan ini (sandbox Chromium ditolak sebagai root — sudah pernah dicatat sebelumnya), pengecekan "notifikasi muncul setelah pencairan" diverifikasi lewat kombinasi test HTTP di atas (bukti ikon lonceng benar-benar dirender untuk pengguna yang login) + simulasi alur lengkap lewat tinker (ajukan reimburse staf → setujui kadiv → cairkan cfo), dan notifikasi "Pengajuan PGJ-202612-0039 telah dicairkan" terbukti tersimpan untuk staf yang benar. Tidak sempat didokumentasikan sebagai screenshot sungguhan.
+
+## TA-03: ekspor Excel Laporan Keuangan — ditemukan bug baru yang TIDAK diperbaiki (2026-12-13)
+Tiket ini awalnya diasumsikan cuma soal notifikasi (TA-01) yang menutupi tautan unduhan. Setelah TA-01 diperbaiki, dicoba memicu ekspor Excel sungguhan lewat queue (`php artisan queue:work`) untuk verifikasi — ternyata **ekspornya sendiri gagal total, bukan cuma notifikasinya yang tak terlihat**:
+
+- `PosAnggaranExporter::getColumns()` punya `ExportColumn::make('sisa')->formatStateUsing(fn ($record) => Rupiah::format($record->nominal - $record->realisasi))`. Masalahnya: `sisa` di `App\Models\PosAnggaran` adalah **method biasa** (`public function sisa(): int`), bukan accessor Eloquent (`Attribute::make()`/`getSisaAttribute()`) ataupun kolom asli. `ExportColumn` tetap mencoba me-resolve **state mentah** kolom `sisa` dulu (lewat `getStateFromRecord()`) sebelum `formatStateUsing()` dipanggil — resolusi itu jatuh ke `Model::getRelationValue('sisa')` dan meledak jadi `LazyLoadingViolationException` karena `sisa` bukan relasi yang di-eager-load. Akibatnya **semua baris gagal diekspor** (diverifikasi: 33 dari 33 baris gagal, 0 berhasil, tidak ada file dibuat, notifikasi hasil akhir cuma "0 baris berhasil diekspor, 33 baris gagal" tanpa tautan unduhan apa pun).
+- **Sengaja tidak diperbaiki di sini** — di luar lingkup permintaan saat ini (3 hal yang diminta untuk TA-01, dan "jangan ubah logika Action" — perbaikan ini juga berada di kelas `Exporter`, bukan Action, tapi tetap di luar cakupan yang diminta). Perbaikan yang kemungkinan tepat kalau nanti dikerjakan: ganti `->formatStateUsing()` jadi `->state(fn ($record) => $record->nominal - $record->realisasi)->formatStateUsing(fn ($state) => Rupiah::format($state))`, meniru pola yang sudah benar dipakai `RealisasiAnggaran.php` untuk kolom `serapan` (`->state()`, bukan `->formatStateUsing()` saja).
+- **Catatan**: bug ini sudah ada sejak `PosAnggaranExporter` dibuat di M5, independen dari TA-01 — baru ketahuan sekarang karena sebelumnya notifikasi hasil ekspor tidak pernah terlihat sama sekali (jadi kegagalannya pun tidak pernah disadari).
+
 ## Catatan keputusan
 Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12.
 
@@ -267,4 +305,6 @@ Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12
 - 2026-11-16: Tidak ada plafon reimburse per staf; pembatas hanya sisa pos (diputuskan CFO).
 - 2026-11-16: Pembatalan hanya saat Menunggu Kadiv (diputuskan CFO).
 - 2026-11-16: Belum di-deploy, berjalan lokal di Docker Compose (WSL2); nanti dikelola lewat Portainer. Tidak memakai XAMPP maupun Sail.
+- 2026-12-07: Karena keterbatasan perusahaan, fase Transition dipersempit hanya sampai UAT — deployment ke server, migrasi data Excel (BR-19), dan pelatihan formal per peran **tidak dijalankan** untuk proyek ini.
+- 2026-12-13: Perbaikan TA-01 (notifikasi database tidak dirender panel) dan temuan TA-03 (ekspor Excel gagal total karena bug `PosAnggaranExporter`, sengaja belum diperbaiki — di luar lingkup TA-01).
 - 2026-11-16 (default sementara, bisa diubah CFO): revisi anggaran di tengah tahun belum didukung di v1.0; format laporan mengikuti FR-27; pengajuan yang ditolak boleh diajukan ulang sebagai pengajuan baru meskipun datanya sama.

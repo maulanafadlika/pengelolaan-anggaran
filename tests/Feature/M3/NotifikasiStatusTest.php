@@ -47,6 +47,10 @@ it('FR-19 notifikasi dikirim ke kadiv, cfo, dan pengaju pada tiap perubahan stat
     $kadiv = User::factory()->create(['divisi_id' => $divisi->id]);
     $kadiv->assignRole(Peran::KepalaDivisi->value);
 
+    // Pengguna tak terkait: tidak boleh ikut menerima notifikasi pengajuan ini.
+    $stafLain = User::factory()->create();
+    $stafLain->assignRole(Peran::Staf->value);
+
     $pengajuan = (new AjukanPengajuan)->handle($staf, [
         'pos_anggaran_id' => $posAnggaran->id,
         'jenis' => JenisPengajuan::PermintaanDana->value,
@@ -55,13 +59,23 @@ it('FR-19 notifikasi dikirim ke kadiv, cfo, dan pengaju pada tiap perubahan stat
         'keterangan' => 'Dana operasional pembelian ATK',
     ], []);
 
-    expect($kadiv->fresh()->unreadNotifications()->count())->toBe(1);
+    expect($kadiv->fresh()->unreadNotifications()->count())->toBe(1)
+        ->and($kadiv->fresh()->unreadNotifications()->first()->data['title'])
+        ->toBe("Pengajuan {$pengajuan->nomor} menunggu persetujuan Anda")
+        ->and($staf->fresh()->unreadNotifications()->count())->toBe(0)
+        ->and($stafLain->fresh()->unreadNotifications()->count())->toBe(0);
 
     $pengajuan = (new SetujuiPengajuan)->handle($kadiv, $pengajuan);
-    expect($cfo->fresh()->unreadNotifications()->count())->toBe(1);
+    expect($cfo->fresh()->unreadNotifications()->count())->toBe(1)
+        ->and($cfo->fresh()->unreadNotifications()->first()->data['title'])
+        ->toBe("Pengajuan {$pengajuan->nomor} menunggu verifikasi Anda")
+        ->and($stafLain->fresh()->unreadNotifications()->count())->toBe(0);
 
     (new CairkanPengajuan)->handle($cfo, $pengajuan->fresh());
-    expect($staf->fresh()->unreadNotifications()->count())->toBe(1);
+    expect($staf->fresh()->unreadNotifications()->count())->toBe(1)
+        ->and($staf->fresh()->unreadNotifications()->first()->data['title'])
+        ->toBe("Pengajuan {$pengajuan->nomor} telah dicairkan")
+        ->and($stafLain->fresh()->unreadNotifications()->count())->toBe(0);
 });
 
 it('FR-19 pengaju mendapat notifikasi saat pengajuan ditolak', function () {
@@ -89,6 +103,10 @@ it('FR-19 pengaju mendapat notifikasi saat pengajuan ditolak', function () {
     $kadiv = User::factory()->create(['divisi_id' => $divisi->id]);
     $kadiv->assignRole(Peran::KepalaDivisi->value);
 
+    // Pengguna tak terkait: tidak boleh ikut menerima notifikasi pengajuan ini.
+    $stafLain = User::factory()->create();
+    $stafLain->assignRole(Peran::Staf->value);
+
     $pengajuan = (new AjukanPengajuan)->handle($staf, [
         'pos_anggaran_id' => $posAnggaran->id,
         'jenis' => JenisPengajuan::PermintaanDana->value,
@@ -99,5 +117,8 @@ it('FR-19 pengaju mendapat notifikasi saat pengajuan ditolak', function () {
 
     (new TolakPengajuan)->handle($kadiv, $pengajuan, 'Tidak sesuai ketentuan.');
 
-    expect($staf->fresh()->unreadNotifications()->count())->toBe(1);
+    expect($staf->fresh()->unreadNotifications()->count())->toBe(1)
+        ->and($staf->fresh()->unreadNotifications()->first()->data['title'])
+        ->toBe("Pengajuan {$pengajuan->nomor} ditolak")
+        ->and($stafLain->fresh()->unreadNotifications()->count())->toBe(0);
 });

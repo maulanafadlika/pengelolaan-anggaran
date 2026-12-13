@@ -39,6 +39,8 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::hex('#033077'),
                 'info' => Color::hex('#5B9BFF'),
             ])
+            ->databaseNotifications()
+            ->databaseNotificationsPollingInterval('30s')
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.tema.gaya'))
             ->renderHook(
                 PanelsRenderHook::SIMPLE_LAYOUT_START,
