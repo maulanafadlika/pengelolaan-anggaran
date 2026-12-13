@@ -24,53 +24,47 @@ beforeEach(function () {
     }
 });
 
-function siapkanTahunAktifUntukKas(int $tahun): array
+function siapkanTahunAktifUntukKas(int $tahun, User $cfo): TahunAnggaran
 {
-    $cfo = User::factory()->create();
-    $cfo->assignRole(Peran::Cfo->value);
-
     $tahunAnggaran = (new BukaPeriode)->handle($cfo, $tahun);
     $tahunAnggaran->status = StatusTahunAnggaran::Aktif;
     $tahunAnggaran->save();
 
-    return compact('tahunAnggaran', 'cfo');
+    return $tahunAnggaran;
 }
 
-function tambahPosDivisiUntukKas(TahunAnggaran $tahunAnggaran, string $kodeDivisi, int $nominalPos = 10_000_000): array
+function tambahPosUntukDivisiTahun(TahunAnggaran $tahunAnggaran, Divisi $divisi, int $nominalPos = 10_000_000): PosAnggaran
 {
-    $nama = match ($kodeDivisi) {
-        'IT' => 'Teknologi Informasi',
-        'MKT' => 'Marketing',
-        default => $kodeDivisi,
-    };
-    $divisi = Divisi::create(['kode' => $kodeDivisi, 'nama' => $nama]);
     $kategori = KategoriPos::firstOrCreate(['kode' => 'OPS'], ['nama' => 'Operasional']);
 
-    $anggaranDivisi = new AnggaranDivisi([
+    // BukaPeriode sudah otomatis membuat baris AnggaranDivisi (status Draf) untuk
+    // setiap divisi yang sudah ada saat periode dibuka — pakai ulang baris itu
+    // kalau sudah ada, jangan buat baru (unik per tahun_anggaran_id+divisi_id).
+    $anggaranDivisi = AnggaranDivisi::firstOrNew([
         'tahun_anggaran_id' => $tahunAnggaran->id,
         'divisi_id' => $divisi->id,
     ]);
     $anggaranDivisi->forceFill(['status' => StatusRab::Disetujui])->save();
 
-    $pos = PosAnggaran::create([
+    return PosAnggaran::create([
         'anggaran_divisi_id' => $anggaranDivisi->id,
         'kategori_pos_id' => $kategori->id,
         'uraian' => 'Pos Operasional',
         'nominal' => $nominalPos,
     ]);
-
-    return compact('divisi', 'pos');
 }
 
 it('TA-04 total kas berubah sesuai filter tahun, dipatok ke tanggal transaksi bukan tahun pos anggaran', function () {
-    $tahun = siapkanTahunAktifUntukKas(2026);
-    ['pos' => $pos] = tambahPosDivisiUntukKas($tahun['tahunAnggaran'], 'IT');
-    $cfo = $tahun['cfo'];
+    $cfo = User::factory()->create();
+    $cfo->assignRole(Peran::Cfo->value);
+    $divisi = Divisi::create(['kode' => 'IT', 'nama' => 'Teknologi Informasi']);
 
-    // Sengaja bertanggal 2025 walau pos-nya milik tahun anggaran 2026 (Aktif) —
-    // membuktikan patokannya tanggal transaksi, bukan tahun anggaran pos.
+    // 2025 Aktif dulu — kas yang dicatat di sini sah bertanggal 2025 (TA-09).
+    $tahun2025 = siapkanTahunAktifUntukKas(2025, $cfo);
+    $pos2025 = tambahPosUntukDivisiTahun($tahun2025, $divisi);
+
     (new CatatKasKeluar)->handle($cfo, [
-        'pos_anggaran_id' => $pos->id,
+        'pos_anggaran_id' => $pos2025->id,
         'nominal' => 500_000,
         'tanggal' => '2025-06-15',
         'keterangan' => 'Kas keluar bertanggal 2025',
@@ -80,16 +74,19 @@ it('TA-04 total kas berubah sesuai filter tahun, dipatok ke tanggal transaksi bu
         'tanggal' => '2025-03-10',
         'keterangan' => 'Kas masuk bertanggal 2025',
     ]);
+
+    // 2025 selesai, 2026 jadi Aktif — kas berikutnya sah bertanggal 2026.
+    $tahun2025->status = StatusTahunAnggaran::Selesai;
+    $tahun2025->save();
+    $tahun2026 = siapkanTahunAktifUntukKas(2026, $cfo);
+    $pos2026 = tambahPosUntukDivisiTahun($tahun2026, $divisi);
+
     (new CatatKasKeluar)->handle($cfo, [
-        'pos_anggaran_id' => $pos->id,
+        'pos_anggaran_id' => $pos2026->id,
         'nominal' => 300_000,
         'tanggal' => '2026-01-20',
         'keterangan' => 'Kas keluar bertanggal 2026',
     ]);
-
-    (new BukaPeriode)->handle($cfo, 2025);
-    $idTahun2025 = TahunAnggaran::where('tahun', 2025)->value('id');
-    $idTahun2026 = TahunAnggaran::where('tahun', 2026)->value('id');
 
     $this->actingAs($cfo);
 
@@ -97,20 +94,24 @@ it('TA-04 total kas berubah sesuai filter tahun, dipatok ke tanggal transaksi bu
     expect($tanpaFilter->instance()->getTotalKasKeluar())->toBe(800_000)
         ->and($tanpaFilter->instance()->getTotalKasMasuk())->toBe(1_000_000);
 
-    $filter2025 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $idTahun2025);
+    $filter2025 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $tahun2025->id);
     expect($filter2025->instance()->getTotalKasKeluar())->toBe(500_000)
         ->and($filter2025->instance()->getTotalKasMasuk())->toBe(1_000_000);
 
-    $filter2026 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $idTahun2026);
+    $filter2026 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $tahun2026->id);
     expect($filter2026->instance()->getTotalKasKeluar())->toBe(300_000)
         ->and($filter2026->instance()->getTotalKasMasuk())->toBe(0);
 });
 
 it('TA-04 filter divisi membatasi kas keluar ke pos divisi itu, kas masuk tetap tanpa pembagian divisi', function () {
-    $tahun = siapkanTahunAktifUntukKas(2026);
-    ['divisi' => $divisiIt, 'pos' => $posIt] = tambahPosDivisiUntukKas($tahun['tahunAnggaran'], 'IT');
-    ['pos' => $posMkt] = tambahPosDivisiUntukKas($tahun['tahunAnggaran'], 'MKT');
-    $cfo = $tahun['cfo'];
+    $cfo = User::factory()->create();
+    $cfo->assignRole(Peran::Cfo->value);
+    $tahun = siapkanTahunAktifUntukKas(2026, $cfo);
+
+    $divisiIt = Divisi::create(['kode' => 'IT', 'nama' => 'Teknologi Informasi']);
+    $divisiMkt = Divisi::create(['kode' => 'MKT', 'nama' => 'Marketing']);
+    $posIt = tambahPosUntukDivisiTahun($tahun, $divisiIt);
+    $posMkt = tambahPosUntukDivisiTahun($tahun, $divisiMkt);
 
     (new CatatKasKeluar)->handle($cfo, [
         'pos_anggaran_id' => $posIt->id,
@@ -143,39 +144,46 @@ it('TA-04 filter divisi membatasi kas keluar ke pos divisi itu, kas masuk tetap 
 });
 
 it('TA-04 transaksi pembalik ikut terhitung di tahun sesuai tanggalnya sendiri', function () {
-    $tahun = siapkanTahunAktifUntukKas(2026);
-    ['pos' => $pos] = tambahPosDivisiUntukKas($tahun['tahunAnggaran'], 'IT');
-    $cfo = $tahun['cfo'];
+    $cfo = User::factory()->create();
+    $cfo->assignRole(Peran::Cfo->value);
+    $divisi = Divisi::create(['kode' => 'IT', 'nama' => 'Teknologi Informasi']);
+
+    // Kas asli dicatat sah selagi 2025 Aktif.
+    $tahun2025 = siapkanTahunAktifUntukKas(2025, $cfo);
+    $pos2025 = tambahPosUntukDivisiTahun($tahun2025, $divisi);
 
     $asli = (new CatatKasKeluar)->handle($cfo, [
-        'pos_anggaran_id' => $pos->id,
+        'pos_anggaran_id' => $pos2025->id,
         'nominal' => 400_000,
         'tanggal' => '2025-05-01',
         'keterangan' => 'Kas keluar salah catat, bertanggal 2025',
     ]);
 
-    // BuatTransaksiPembalik selalu memakai now() sebagai tanggal (hari ini = 2026).
-    (new BuatTransaksiPembalik)->handle($cfo, $asli, 'Salah pos, dikoreksi');
+    // 2025 selesai, 2026 Aktif — BuatTransaksiPembalik selalu memakai now()
+    // sebagai tanggal (lihat laporan Bagian A.2), jadi otomatis bertanggal 2026.
+    $tahun2025->status = StatusTahunAnggaran::Selesai;
+    $tahun2025->save();
+    $tahun2026 = siapkanTahunAktifUntukKas(2026, $cfo);
 
-    (new BukaPeriode)->handle($cfo, 2025);
-    $idTahun2025 = TahunAnggaran::where('tahun', 2025)->value('id');
-    $idTahun2026 = TahunAnggaran::where('tahun', 2026)->value('id');
+    (new BuatTransaksiPembalik)->handle($cfo, $asli, 'Salah pos, dikoreksi');
 
     $this->actingAs($cfo);
 
-    $page2025 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $idTahun2025);
+    $page2025 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $tahun2025->id);
     expect($page2025->instance()->getTotalKasKeluar())->toBe(400_000)
         ->and($page2025->instance()->getTotalKasMasuk())->toBe(0);
 
-    $page2026 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $idTahun2026);
+    $page2026 = Livewire::test(LaporanKeuangan::class)->filterTable('tahun_anggaran', $tahun2026->id);
     expect($page2026->instance()->getTotalKasMasuk())->toBe(400_000)
         ->and($page2026->instance()->getTotalKasKeluar())->toBe(0);
 });
 
 it('TA-04 jumlah query total kas tidak bertambah seiring jumlah transaksi', function () {
-    $tahun = siapkanTahunAktifUntukKas(2026);
-    ['pos' => $pos] = tambahPosDivisiUntukKas($tahun['tahunAnggaran'], 'IT');
-    $cfo = $tahun['cfo'];
+    $cfo = User::factory()->create();
+    $cfo->assignRole(Peran::Cfo->value);
+    $tahun = siapkanTahunAktifUntukKas(2026, $cfo);
+    $divisi = Divisi::create(['kode' => 'IT', 'nama' => 'Teknologi Informasi']);
+    $pos = tambahPosUntukDivisiTahun($tahun, $divisi);
 
     (new CatatKasKeluar)->handle($cfo, [
         'pos_anggaran_id' => $pos->id,

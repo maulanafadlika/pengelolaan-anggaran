@@ -112,6 +112,54 @@ it('FR-24 sisa pos berkurang sejalan dengan total kas keluar', function () {
     expect($pos->nominal - $pos->realisasi)->toBe(500_000);
 });
 
+it('TA-09 kas masuk dan keluar dengan tanggal di luar tahun aktif ditolak', function () {
+    $data = siapkanPosAktifUntukKas(nominalPos: 1_000_000);
+    $tahunLain = (int) now()->format('Y') - 1;
+
+    expect(fn () => (new CatatKasMasuk)->handle($data['cfo'], [
+        'nominal' => 100_000,
+        'tanggal' => "{$tahunLain}-06-15",
+        'keterangan' => 'Kas masuk bertanggal tahun lalu',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => (new CatatKasKeluar)->handle($data['cfo'], [
+        'pos_anggaran_id' => $data['posAnggaran']->id,
+        'nominal' => 100_000,
+        'tanggal' => "{$tahunLain}-06-15",
+        'keterangan' => 'Kas keluar bertanggal tahun lalu',
+    ]))->toThrow(ValidationException::class);
+});
+
+it('TA-09 kas masuk dan keluar dengan tanggal di dalam tahun aktif diterima', function () {
+    $data = siapkanPosAktifUntukKas(nominalPos: 1_000_000);
+
+    $masuk = (new CatatKasMasuk)->handle($data['cfo'], [
+        'nominal' => 100_000,
+        'tanggal' => now()->toDateString(),
+        'keterangan' => 'Kas masuk bertanggal tahun aktif',
+    ]);
+    $keluar = (new CatatKasKeluar)->handle($data['cfo'], [
+        'pos_anggaran_id' => $data['posAnggaran']->id,
+        'nominal' => 100_000,
+        'tanggal' => now()->toDateString(),
+        'keterangan' => 'Kas keluar bertanggal tahun aktif',
+    ]);
+
+    expect($masuk)->not->toBeNull()
+        ->and($keluar)->not->toBeNull();
+});
+
+it('TA-09 kas masuk ditolak kalau belum ada tahun anggaran aktif', function () {
+    $cfo = User::factory()->create();
+    $cfo->assignRole(Peran::Cfo->value);
+
+    expect(fn () => (new CatatKasMasuk)->handle($cfo, [
+        'nominal' => 100_000,
+        'tanggal' => now()->toDateString(),
+        'keterangan' => 'Dicoba tanpa ada tahun anggaran aktif sama sekali',
+    ]))->toThrow(ValidationException::class);
+});
+
 it('selain cfo tidak dapat mencatat transaksi kas', function () {
     $data = siapkanPosAktifUntukKas();
 

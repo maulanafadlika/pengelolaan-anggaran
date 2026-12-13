@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\TransaksiKas\Schemas;
 
 use App\Enums\JenisKas;
+use App\Enums\StatusTahunAnggaran;
 use App\Models\PosAnggaran;
+use App\Models\TahunAnggaran;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -44,7 +46,10 @@ class TransaksiKasForm
                         DatePicker::make('tanggal')
                             ->label('Tanggal')
                             ->required()
-                            ->default(now()),
+                            ->default(now())
+                            ->helperText('Harus berada di tahun anggaran yang sedang Aktif.')
+                            ->minDate(fn () => ($tahun = static::tahunAktif()) ? "{$tahun}-01-01" : null)
+                            ->maxDate(fn () => ($tahun = static::tahunAktif()) ? "{$tahun}-12-31" : null),
                         Textarea::make('keterangan')
                             ->label('Keterangan')
                             ->required()
@@ -52,6 +57,11 @@ class TransaksiKasForm
                     ])
                     ->columns(2),
             ]);
+    }
+
+    protected static function tahunAktif(): ?int
+    {
+        return TahunAnggaran::where('status', StatusTahunAnggaran::Aktif->value)->value('tahun');
     }
 
     protected static function posAktif(): array

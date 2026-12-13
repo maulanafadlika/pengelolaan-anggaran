@@ -7,6 +7,7 @@ use App\Models\TransaksiKas;
 use App\Models\User;
 use App\Services\AuditPerubahan;
 use App\Services\Penomoran;
+use App\Services\ValidasiTanggalKas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +23,8 @@ class CatatKasMasuk
                 'nominal' => 'Nominal harus lebih dari 0.',
             ]);
         }
+
+        ValidasiTanggalKas::pastikanDiTahunAktif($data['tanggal']);
 
         return DB::transaction(function () use ($pengguna, $data) {
             $transaksiKas = new TransaksiKas([

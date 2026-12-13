@@ -19,6 +19,7 @@ use App\Models\TahunAnggaran;
 use App\Models\User;
 use Database\Seeders\Support\SkenarioPengajuan;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 /**
  * Tiga tahun anggaran berurutan untuk mencoba seluruh siklus M2 sekaligus:
@@ -80,7 +81,9 @@ class TahunAnggaranSeeder extends Seeder
         $tahun2025 = $this->bukaDanSetujuiSemuaRab($cfo, 2025, self::POS_PER_DIVISI);
         $tahun2025 = (new AjukanKeCeo)->handle($cfo, $tahun2025->fresh());
         (new TetapkanAnggaran)->handle($ceo, $tahun2025);
-        (new PengajuanSeeder)->jalankan(SkenarioPengajuan::selesaiSaja());
+        // Tanggal_transaksi "hari ke-0" dipatok ke dalam tahun 2025 sendiri (TA-09),
+        // bukan hari ini — supaya pengajuan tahun historis ini benar bertanggal 2025.
+        (new PengajuanSeeder)->jalankan(SkenarioPengajuan::selesaiSaja(), Carbon::create(2025, 12, 1));
         (new TutupTahun)->handle($ceo, $tahun2025->fresh());
 
         // 2026: sama sampai Aktif, dibiarkan Aktif (tahun yang sedang berjalan),

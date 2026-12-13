@@ -10,6 +10,7 @@ use App\Actions\Pengajuan\TolakPengajuan;
 use App\Enums\JenisPengajuan;
 use App\Models\PosAnggaran;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -28,9 +29,22 @@ class PengajuanSeeder
     /** @var array<string, PosAnggaran> kunci "KODE_DIVISI:KODE_KATEGORI" */
     protected array $posAktif = [];
 
-    /** @param array<int, array<string, mixed>> $skenario */
-    public function jalankan(array $skenario): void
+    protected Carbon $tanggalAcuan;
+
+    /**
+     * @param  array<int, array<string, mixed>>  $skenario
+     * @param  Carbon|null  $tanggalAcuan  Patokan "hari ke-0" untuk kolom `hari` tiap
+     *                                     baris skenario. Default hari ini — dipakai
+     *                                     untuk tahun yang sedang Aktif/berjalan.
+     *                                     Untuk tahun historis (sudah Selesai), beri
+     *                                     tanggal di DALAM tahun itu sendiri (TA-09),
+     *                                     bukan hari ini, supaya tanggal_transaksi yang
+     *                                     dihasilkan tidak jatuh di tahun yang salah.
+     */
+    public function jalankan(array $skenario, ?Carbon $tanggalAcuan = null): void
     {
+        $this->tanggalAcuan = $tanggalAcuan ?? now();
+
         $this->muatPengguna();
         $this->muatPosAktif();
 
@@ -92,7 +106,7 @@ class PengajuanSeeder
             'jenis' => $baris['jenis'],
             'pos_anggaran_id' => $pos->id,
             'nominal' => $baris['nominal'],
-            'tanggal_transaksi' => now()->addDays($baris['hari'])->toDateString(),
+            'tanggal_transaksi' => $this->tanggalAcuan->copy()->addDays($baris['hari'])->toDateString(),
             'keterangan' => $baris['keterangan'],
         ];
 

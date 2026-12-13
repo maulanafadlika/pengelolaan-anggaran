@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\AuditPerubahan;
 use App\Services\Penomoran;
 use App\Services\Rupiah;
+use App\Services\ValidasiTanggalKas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +26,8 @@ class CatatKasKeluar
                 'nominal' => 'Nominal harus lebih dari 0.',
             ]);
         }
+
+        ValidasiTanggalKas::pastikanDiTahunAktif($data['tanggal']);
 
         return DB::transaction(function () use ($pengguna, $data) {
             $posAnggaran = PosAnggaran::whereKey($data['pos_anggaran_id'])->lockForUpdate()->firstOrFail();
