@@ -30,10 +30,9 @@ class CatatKasKeluar
 
             $this->pastikanPosAktif($posAnggaran);
 
-            $sisa = $posAnggaran->nominal - $posAnggaran->realisasi;
-            if ($data['nominal'] > $sisa) {
+            if ($data['nominal'] > $posAnggaran->sisa()) {
                 throw ValidationException::withMessages([
-                    'nominal' => 'Nominal melebihi sisa pos anggaran ('.Rupiah::format($sisa).').',
+                    'nominal' => 'Nominal melebihi sisa pos anggaran ('.Rupiah::format($posAnggaran->sisa()).').',
                 ]);
             }
 

@@ -31,11 +31,10 @@ class CairkanPengajuan
             }
 
             $posAnggaran = PosAnggaran::whereKey($pengajuan->pos_anggaran_id)->lockForUpdate()->firstOrFail();
-            $sisa = $posAnggaran->nominal - $posAnggaran->realisasi;
 
-            if ($pengajuan->nominal > $sisa) {
+            if ($pengajuan->nominal > $posAnggaran->sisa()) {
                 throw ValidationException::withMessages([
-                    'nominal' => 'Pencairan melebihi sisa pos anggaran ('.Rupiah::format($sisa).').',
+                    'nominal' => 'Pencairan melebihi sisa pos anggaran ('.Rupiah::format($posAnggaran->sisa()).').',
                 ]);
             }
 

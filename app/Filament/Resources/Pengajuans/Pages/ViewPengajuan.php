@@ -8,6 +8,7 @@ use App\Actions\Pengajuan\SetujuiPengajuan;
 use App\Actions\Pengajuan\TolakPengajuan;
 use App\Filament\Resources\Pengajuans\PengajuanResource;
 use App\Models\Pengajuan;
+use App\Services\Rupiah;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -48,6 +49,10 @@ class ViewPengajuan extends ViewRecord
             ->color('success')
             ->requiresConfirmation()
             ->visible(fn (Pengajuan $record) => auth()->user()->can('cairkan', $record))
+            ->disabled(fn (Pengajuan $record) => $record->nominal > $record->posAnggaran->sisa())
+            ->tooltip(fn (Pengajuan $record) => $record->nominal > $record->posAnggaran->sisa()
+                ? 'Melebihi sisa pos anggaran ('.Rupiah::format($record->posAnggaran->sisa()).')'
+                : null)
             ->action(function (Pengajuan $record) {
                 $this->jalankan(fn () => (new CairkanPengajuan)->handle(auth()->user(), $record), 'Dana dicairkan');
             });

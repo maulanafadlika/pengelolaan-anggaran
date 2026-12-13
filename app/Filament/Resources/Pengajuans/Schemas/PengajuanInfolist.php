@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Pengajuans\Schemas;
 
+use App\Enums\Peran;
+use App\Models\Pengajuan;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -33,6 +35,11 @@ class PengajuanInfolist
                         TextEntry::make('nominal')
                             ->label('Nominal')
                             ->money('IDR', decimalPlaces: 0, locale: 'id'),
+                        TextEntry::make('sisa_pos')
+                            ->label('Sisa Pos')
+                            ->state(fn (Pengajuan $record) => $record->posAnggaran->sisa())
+                            ->money('IDR', decimalPlaces: 0, locale: 'id')
+                            ->visible(fn () => auth()->user()->hasRole([Peran::Cfo->value, Peran::Ceo->value])),
                         TextEntry::make('tanggal_transaksi')
                             ->label('Tanggal Transaksi')
                             ->date('d M Y'),

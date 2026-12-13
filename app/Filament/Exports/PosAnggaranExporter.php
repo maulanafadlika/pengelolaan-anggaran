@@ -32,7 +32,7 @@ class PosAnggaranExporter extends Exporter
                 ->formatStateUsing(fn ($state) => Rupiah::format($state)),
             ExportColumn::make('sisa')
                 ->label('Sisa')
-                ->state(fn (PosAnggaran $record) => $record->nominal - $record->realisasi)
+                ->state(fn (PosAnggaran $record) => $record->sisa())
                 ->formatStateUsing(fn ($state) => Rupiah::format($state)),
         ];
     }
