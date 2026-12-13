@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Filament\Resources\Users\UserResource;
+use App\Services\AuditPerubahan;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,9 +30,20 @@ class EditUser extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $record->update($data);
+        $record->fill($data);
+        $perubahan = AuditPerubahan::dariDirty($record, ['password', 'remember_token']);
+        $record->save();
 
         $record->syncRoles([$this->peran]);
+
+        if ($perubahan['attributes'] !== []) {
+            activity()
+                ->performedOn($record)
+                ->causedBy(auth()->user())
+                ->event('updated')
+                ->withProperties($perubahan)
+                ->log("Mengubah akun {$record->name}");
+        }
 
         return $record;
     }

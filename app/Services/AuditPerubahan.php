@@ -11,11 +11,19 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AuditPerubahan
 {
-    /** @return array{old: array<string, mixed>, attributes: array<string, mixed>} */
-    public static function dariDirty(Model $model): array
+    /**
+     * @param  array<int, string>  $kecualikan  Kolom yang tidak boleh ikut tercatat
+     *                                          di audit log (mis. password).
+     * @return array{old: array<string, mixed>, attributes: array<string, mixed>}
+     */
+    public static function dariDirty(Model $model, array $kecualikan = []): array
     {
         $dirty = $model->getDirty();
         unset($dirty['updated_at']);
+
+        foreach ($kecualikan as $kolom) {
+            unset($dirty[$kolom]);
+        }
 
         $lama = [];
         foreach (array_keys($dirty) as $kolom) {

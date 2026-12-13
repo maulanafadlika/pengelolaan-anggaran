@@ -356,6 +356,30 @@ SRS 6.4. `CatatKasMasuk` dan `CatatKasKeluar` menerima tanggal apa pun, termasuk
 - `tests/Feature/SeederDataTanggalTest.php` (baru): menjalankan seeder sungguhan (`RoleSeeder`, `DivisiSeeder`, `KategoriPosSeeder`, `UserSeeder`, `TahunAnggaranSeeder`, `TransaksiKasSeeder` — dipanggil langsung, bukan lewat `DatabaseSeeder`, karena itu sengaja berhenti di lingkungan testing sejak TA-01), lalu memastikan semua `Pengajuan.tanggal_transaksi` cocok tahun anggaran pos-nya, dan semua `TransaksiKas` **yang dicatat manual** (`pengajuan_id` dan `pembalik_dari_id` null, kas keluar) cocok tahun anggaran pos-nya. **Sengaja tidak mengecek** kas hasil `CairkanPengajuan`/`BuatTransaksiPembalik` (lihat A.2) — mengecek itu akan selalu gagal selama kedua Action itu belum diubah, sesuai batasan tiket ini.
 - Diverifikasi lewat tinker langsung ke data hasil `migrate:fresh --seed`: 0 Pengajuan salah tahun (dulu beberapa 2025 tercatat 2026, sekarang semua cocok); kas manual (4 baris `CatatKasKeluar` dari `TransaksiKasSeeder`) semuanya cocok tahun Aktif saat dicatat.
 
+## Bagian B: cakupan audit log setelah TA-05 (FR-29) (2026-12-14)
+Dicek apakah perubahan berikut tercatat di `activity_log` beserta data lama/baru:
+
+| Perubahan | Tercatat sebelum? | Lama/baru ada? |
+|---|---|---|
+| Admin IT membuat Akun | Tidak | – |
+| Admin IT mengubah/menonaktifkan Akun | Tidak | – |
+| Admin IT membuat Divisi | Tidak | – |
+| Admin IT mengubah Divisi | Tidak | – |
+| Admin IT membuat Kategori Pos | Tidak | – |
+| Admin IT mengubah Kategori Pos | Tidak | – |
+| Kadiv tambah/ubah/hapus baris pos RAB (repeater di form edit) | Tidak | – |
+| CFO buka periode (`BukaPeriode`) | Ya (sejak TA-05) | Ya |
+| CEO tutup tahun (`TutupTahun`) | Ya (sejak TA-05) | Ya |
+
+Sebab: Akun/Divisi/Kategori Pos cuma Filament `CreateRecord`/`EditRecord` polos (`static::getModel()::create($data)` / `$record->update($data)`), tanpa Action dan tanpa `activity()` sama sekali. Pos RAB diedit lewat Filament `Repeater` yang terhubung relasi (`->relationship()`) — Filament menyimpan perubahan baris (tambah/ubah/hapus) otomatis lewat `saveRelationships()`, juga tanpa jalur audit log.
+
+**Perbaikan** (konsisten dengan pola `AuditPerubahan` yang sama dipakai 16 Action lain):
+- `App\Services\AuditPerubahan::dariDirty()` ditambah parameter opsional `$kecualikan` (kolom yang tidak boleh ikut tercatat, mis. `password`).
+- `CreateUser`/`EditUser` (`app/Filament/Resources/Users/Pages/`): override `handleRecordCreation()`/`handleRecordUpdate()` — isi model dulu, tangkap `AuditPerubahan::dariDirty($record, ['password', 'remember_token'])` sebelum `save()`, baru `activity()->event('created'|'updated')->withProperties($perubahan)->log(...)`. Password dan remember_token tidak pernah masuk `old`/`attributes`.
+- `CreateDivisi`/`EditDivisi`, `CreateKategoriPos`/`EditKategoriPos`: pola identik, tanpa pengecualian kolom (tidak ada data sensitif di kedua model ini).
+- `EditAnggaranDivisi` (`app/Filament/Resources/AnggaranDivisis/Pages/`): tambah hook `beforeSave()`/`afterSave()` yang mengambil snapshot `posAnggaran` (id, kategori_pos_id, uraian, nominal) sebelum dan sesudah Filament menyimpan relationship Repeater, lalu diff jadi `ditambah`/`dihapus`/`diubah` (per baris, dengan `old`/`new` untuk yang diubah), dicatat sebagai event `ubah_pos_rab`. Tidak mencatat apa pun kalau tidak ada perubahan nyata.
+- **Test baru**: `tests/Feature/M5/AuditLogCakupanTest.php` (5 test) — Admin IT buat akun (attributes tidak mengandung password), Admin IT ubah+nonaktifkan akun (old/new `is_active`), Admin IT buat+ubah Divisi, Admin IT buat+ubah Kategori Pos, Kadiv tambah+ubah+hapus baris pos RAB (pakai `TestAction::make('delete')->schemaComponent(...)` untuk simulasi hapus baris repeater — sekadar menghilangkan key dari `fillForm()` ternyata **tidak** memicu penghapusan relasi Filament, perlu action terdaftar `deleteAction()` bawaan Repeater).
+
 ## Catatan keputusan
 Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12.
 
@@ -369,4 +393,5 @@ Keputusan ini menjawab isu/pertanyaan terbuka di BRD bagian 11 dan PRD bagian 12
 - 2026-12-14: Perbaikan TA-04 (Total Kas Masuk/Keluar di Laporan Keuangan sekarang ikut filter Tahun Anggaran berdasar tanggal transaksi, dan filter Divisi — kas masuk tetap tidak dibagi per divisi sesuai BR-12).
 - 2026-12-14: Perbaikan TA-05 (detail Audit Log menampilkan data lama/baru) — sekalian memperbaiki 16 Action yang ternyata belum pernah menangkap properti perubahan (`old`/`attributes`) sama sekali, bukan cuma masalah tampilan seperti dugaan awal tiket.
 - 2026-12-14: Perbaikan TA-09 (tanggal transaksi kas wajib di tahun anggaran Aktif, seeder diperbaiki supaya tanggal pengajuan/kas tahun 2025 benar jatuh di 2025) — `CairkanPengajuan`/`BuatTransaksiPembalik` sengaja **tidak** diubah (di luar scope tiket), walau terbukti bisa menghasilkan kas bertanggal tahun kalender berjalan untuk pos milik tahun anggaran lain; perlu keputusan terpisah bila mau diperbaiki.
+- 2026-12-14: Cakupan audit log (FR-29) diperluas setelah TA-05 — Admin IT (Akun/Divisi/Kategori Pos) dan Kadiv (baris pos RAB lewat form edit) ternyata belum tercatat sama sekali; ditambahkan konsisten dengan `AuditPerubahan`, password/remember_token tidak pernah ikut tercatat.
 - 2026-11-16 (default sementara, bisa diubah CFO): revisi anggaran di tengah tahun belum didukung di v1.0; format laporan mengikuti FR-27; pengajuan yang ditolak boleh diajukan ulang sebagai pengajuan baru meskipun datanya sama.

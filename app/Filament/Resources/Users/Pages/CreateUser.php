@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Filament\Resources\Users\UserResource;
+use App\Services\AuditPerubahan;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,9 +23,18 @@ class CreateUser extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $record = static::getModel()::create($data);
+        $record = static::getModel()::make($data);
+        $perubahan = AuditPerubahan::dariDirty($record, ['password', 'remember_token']);
+        $record->save();
 
         $record->syncRoles([$this->peran]);
+
+        activity()
+            ->performedOn($record)
+            ->causedBy(auth()->user())
+            ->event('created')
+            ->withProperties($perubahan)
+            ->log("Membuat akun {$record->name}");
 
         return $record;
     }
